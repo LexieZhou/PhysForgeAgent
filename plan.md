@@ -1,0 +1,300 @@
+# PhysForge Implementation Plan
+
+> Use together with `CLAUDE.md`. After finishing each Phase, check it off and add a one-line entry under that Phase's "Completion notes": date + key decisions/deviations.
+> A Phase is done only when all tests in its acceptance criteria pass.
+
+## Decisions settled in the requirements interview (2026-11-28)
+
+| Topic | Decision |
+|---|---|
+| Goal | Pilot: run end to end and produce a few example challenges in each of 2 subfields for human review; expand systematically afterwards |
+| Pilot subfields | `quant-ph` (quantum information/optics) and `cond-mat.stat-mech` (statistical physics) — results are mostly numbers or compact closed forms, well suited to automatic verification in a sandbox |
+| Models | Fully configurable; role → model only in YAML. Default constructor/attributor = `claude-opus-5-5`; the solver must be a different model (default: another model family such as OpenAI/Gemini); a separate `strong_solver` is configured for rescuing unverified challenges |
+| LLM client | A single `LiteLLMClient` for all roles, including Claude (decided 2026-11-28). A native `AnthropicClient` is added only if the Phase 3 live checks fail |
+| Agent framework | Hand-written tool-use loop shared by all three agents; no LangGraph / Agent SDK |
+| Solver harness | Hand-written loop with tool semantics mirroring Stirrup (`code_exec` + `finish`), behind a `SolverBackend` interface; an optional `StirrupSolverBackend` is in the last Phase |
+| Sandbox | Following WorkGenesis: E2B + a custom template with packages preinstalled; plus a local Docker backend for development/CI; the solver sandbox has no network |
+| Paper source | arXiv API + LaTeX source first (keeps `\label`/equation numbers for citation checks); fall back to PDF → text when no source exists; no PhD theses in the pilot |
+| Open question 1: second-method cross-derivation | Best effort; each graded item records `cross_checked` and the method; does not affect acceptance |
+| Open question 2: unverified | Re-run the failed items once with strong_solver; pass → validated (flag `rescued_by_strong_solver`), still failing → unverified pool (excluded from SFT, sampled for spot-check) |
+| Output format | Internal custom Pydantic schema (one directory per challenge with all intermediate artifacts) + a CritPt-style exporter (JSONL / HF dataset) |
+| Budget | < $20 per challenge, mostly serial; hard cap enforced by BudgetTracker |
+
+## Implementation details to borrow from WorkGenesis (arXiv:2609.39325, Appendices A/D)
+
+- Construction tools are fixed to `web_search / web_fetch / code_exec / view_image`; rendering uses the Stirrup harness + an E2B prebuilt image.
+- Lineage memory records the source URL + **SHA-256**; a new anchor must match neither; it also stores short summaries of constructed scenarios to avoid near-duplicate scenarios.
+- Anchor metadata records each check per candidate (pass/fail + a one-line reason), plus `rejected_candidates` and `search_log` — we copy this auditable format.
+- Key design of the attribution prompt: JSON output per item; non-empty `labels`, `primary_cause`, at least one `evidence` entry (source + locator + exact quote/value), `justification`, `tie_break_applied`, `corrective_action` (`leave_as_is` when only Agent remains); the attribution stage **classifies only, never repairs** — repair is the next stage.
+- Tie-break rule when unclear: if the materials cannot support the requirement → lean Rubric/Task; if the requirement is fair and supportable → lean Agent, and record which tie-break was applied. We add the design doc's "run the solver's method on the paper's original setting" probe on top.
+- Their numbers: Rubric/Task defects per unit fell from 1.66/0.92 in the initial version to 0 after 3 rounds — a reference metric for our pilot.
+
+---
+
+## Phase 0 — Project scaffold
+
+- [ ] Install `uv`; `uv init` with Python 3.12 and a `src/physforge/` layout
+- [ ] Dependencies: `pydantic>=2`, `typer`, `jinja2`, `pyyaml`, `sympy`, `numpy`, `scipy`, `mpmath`, `litellm`, `e2b-code-interpreter`, `docker`, `arxiv`, `httpx`, `rich`, `structlog`; dev: `pytest`, `pytest-asyncio`, `ruff`, `mypy`
+- [ ] Directory skeleton:
+  ```
+  src/physforge/
+    config.py  cli.py
+    schemas/  llm/  agent/  sandbox/  sources/  memory/  grading/
+    solvers/  stages/  pipeline/  prompts/  export/  report/
+  configs/default.yaml  configs/subfields.yaml
+  tests/  tests/fixtures/golden/
+  docs/
+  ```
+- [ ] `configs/default.yaml`: roles (constructor / solver / attributor / strong_solver: provider, model, effort, max_tokens), budget (`max_usd_per_challenge: 20`), sandbox (backend, template, timeout, memory), pipeline (`max_rounds: 3`, `max_reissue: 1`, `max_schema_retries: 3`, 2–4 checkpoints), paths
+- [ ] `configs/subfields.yaml`: `quant-ph → [quant-ph]`, `stat-mech → [cond-mat.stat-mech]` (add more here later)
+- [ ] `config.py`: load + validate (**fail if solver.model == constructor.model**)
+- [ ] `.env.example` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `E2B_API_KEY`), `.gitignore` (`.env`, `runs/`, `pools/`, `data/`)
+- [ ] ruff + mypy + pytest config; `physforge --help` runs
+
+**Acceptance**: `uv run pytest` passes (including config validation tests); `uv run physforge --help` works; `ruff`/`mypy` report no errors.
+
+Completion notes:
+
+---
+
+## Phase 1 — Data schemas + grading engine (no LLM, fully deterministic)
+
+Pin down "what a challenge is" and "how answers are judged" first; every later stage depends on it.
+
+### 1.1 Schemas (`physforge/schemas/`)
+- [ ] `request.py`: `SynthesisRequest` (request_id, subfield, arxiv_categories, instruction, tools, parent_request_id, reissue_count)
+- [ ] `anchor.py`: `Anchor` (arxiv_id + version, title, authors, categories, abstract, source_type `latex|pdf`, source_sha256, `PaperIndex`), `PaperIndex` (section tree; equations: label / number / latex / containing section), `AnchorCheck` (6 checks × pass/fail + reason)
+- [ ] `challenge.py`:
+  - `ProblemType` = `modified_result | method_on_system | omitted_steps` (combinable, list)
+  - `TaskPrompt`: setup, conventions (units / signs / normalization), challenge_question, checkpoints (2–4), answer_templates (one Python function signature + docstring + return form per graded item)
+  - `RubricItem`: item_id (`cp1..cpN`, `final`), answer_form (`numeric|symbolic|function|set`), standard_answer, grading params (discriminated union by form), `cross_checked`, `cross_check_method`
+  - `ReferenceSolution`: steps (id, text, latex, optional code, citations[section, eq_label, eq_number], assumptions), item → step mapping, `PaperConsistencyCheck` (executable code + target value/expression from the paper + its location)
+  - `Challenge`: id, request_id, anchor_ids, problem_types, task, rubric, reference, round
+  - `SolverView`: **constructible only from a `TaskPrompt`** (`SolverView.from_task(task)`)
+- [ ] `run.py`: `Trajectory` (messages, tool calls, stdout/stderr, final submitted code, tokens/cost), `ItemScore` (item_id, run `A|B`, passed, detail), `ScoreReport`
+- [ ] `attribution.py`: `Attribution` (item_id, labels ⊆ {Agent, Rubric, Task} non-empty, primary_cause, evidence[source ∈ {solver_trajectory, reference_solution, task_prompt, paper}, locator, quote_or_value, supports], justification, tie_break_applied, corrective_action, root_cause_item_id, probe_result?), `AttributionReport` (including the merged defect list)
+- [ ] `final.py`: `FinalRecord` (challenge, quality, difficulty, rounds_used, rescued_by_strong_solver, cost_usd, lineage info)
+- [ ] Field validators on each model: e.g. corrective_action consistent with labels; `defect_item_ids` is exactly the set of items labeled Rubric or Task
+
+### 1.2 Grading engine (`physforge/grading/`)
+- [ ] `numeric.py`: rtol/atol; complex numbers; NaN/inf handling
+- [ ] `symbolic.py`: parse (string or `srepr`) → `simplify(a-b)==0` → on failure, numeric comparison at random parameter points (variable ranges, number of points, tolerance from the rubric; fixed random seed); handle assumptions (positive/real)
+- [ ] `function.py`: compare the solver function against the reference implementation on the given test inputs (including edge cases)
+- [ ] `set_.py`: element-by-element comparison, each element with its own form/params; passes only if all match; optional order-insensitivity
+- [ ] `dispatcher.py`: `grade(item: RubricItem, submitted_value) -> ItemScore`
+- [ ] In this Phase the grader receives **already-evaluated values**; "execute solver code in the sandbox to obtain values" is wired up in Phase 2
+
+**Acceptance**:
+- At least 10 unit tests per form (correct, wrong, edge cases, tolerance boundary, equivalent symbolic forms such as `sin²+cos²` vs `1`, cases where symbolic equality fails but numeric agreement holds)
+- `tests/test_isolation.py`: the serialized `SolverView` contains no rubric/reference/anchor fields; reflection checks that `SolverView` has no fields of those types
+- Schema round-trip (model → JSON → model) tests
+
+Completion notes:
+
+---
+
+## Phase 2 — Sandbox
+
+- [ ] `sandbox/base.py`: `Sandbox` protocol (async context manager): `run_python(code, timeout) -> ExecResult(stdout, stderr, exit_code, duration)`, `write_file`, `read_file`; constructor parameter `network: bool`
+- [ ] `sandbox/image/requirements.txt`: numpy, scipy, sympy, mpmath, matplotlib, qutip, networkx, etc. (shared by both backends)
+- [ ] `sandbox/docker.py`: `DockerSandbox` (`--network none` when `network=False`, CPU/memory/timeout limits, non-root) + `sandbox/image/Dockerfile`
+- [ ] `sandbox/e2b.py`: `E2BSandbox` (custom template, build files `sandbox/image/e2b.Dockerfile` + `e2b.toml`); confirm how E2B disables networking (template/sandbox network config); if networking cannot be fully disabled, give the solver no network tools and document this in the README
+- [ ] `grading/executor.py`: put the solver's submitted code + a harness into the sandbox, call the answer functions, serialize results to JSON (numbers, `sympy.srepr` strings; for the function form, evaluate on the test inputs inside the sandbox), then pass them to `dispatcher.grade` on the host
+- [ ] The same executor runs the **reference-solution code** and the `PaperConsistencyCheck`
+
+**Acceptance**:
+- Both backends pass the same contract test suite (parametrized): execution, timeout, exceptions, `urllib` requests fail when `network=False`
+- End to end: a hand-written submission file → sandbox execution → grading → correct `ScoreReport`
+- `physforge grade <challenge.json> <submission.py>` works
+
+Completion notes:
+
+---
+
+## Phase 3 — LLM layer + agent loop + budget
+
+- [ ] `llm/base.py`: `LLMClient` protocol: `complete(messages, tools, output_schema?, **role_params) -> LLMResponse` (content blocks, tool calls, stop_reason, usage, cost)
+- [ ] `llm/litellm_client.py`: the only client, used for every role and provider; normalized into `LLMResponse`. Must handle:
+  - per-role params from config (effort / reasoning_effort, max_tokens); never send `temperature`/`top_p`/`top_k` or disabled thinking to Claude models
+  - streaming for long outputs
+  - preserving thinking blocks / reasoning fields in the returned assistant message so the agent loop can pass them back unchanged
+  - prompt caching for Claude (system prompt + full paper text as a stable prefix with `cache_control`)
+  - structured output (JSON schema) where the provider supports it, otherwise a JSON-only prompt + Pydantic validation + retry
+  - finish reasons: map `refusal` and `max_tokens`/`length` to explicit errors
+  - retries with backoff on rate limits / 5xx; no retry on 4xx validation errors
+  - cost from LiteLLM's cost map, with per-model overrides from config
+- [ ] `llm/mock.py`: `MockLLMClient` (scripted responses / replay from recorded files), used by all unit tests
+- [ ] `llm/registry.py`: return a client for a role based on config
+- [ ] `llm/budget.py`: `BudgetTracker` (accumulates cost per request, raises `BudgetExceeded` over the cap); price table in config
+- [ ] `llm/logging.py`: write every call to `runs/<rid>/llm_calls.jsonl` (role, model, tokens, cost, latency, stop_reason)
+- [ ] `agent/tools.py`: `Tool` (name, description, Pydantic parameter model, async executor)
+- [ ] `agent/loop.py`: `run_agent(client, system, messages, tools, max_turns, finish_tool) -> AgentResult(trajectory, finish_args)`; supports **the caller appending user messages between runs and continuing** (required by Run B's oracle carryover); tool-result truncation policy; on schema validation failure, send the error back so the model can retry
+- [ ] `agent/structured.py`: `structured_call(role, prompt, OutputModel)` — a single structured-output call + validation + retry (for the constructor/attributor's non-agentic steps)
+
+**Acceptance**:
+- With MockLLMClient: multi-turn tool loop, finish, max_turns, schema retry, continuing after appended messages, budget exceeded
+- `@pytest.mark.live` smoke test: one minimal request per configured role succeeds and its cost is recorded
+- `@pytest.mark.live` **Claude-through-LiteLLM checks** (these decide whether a native client is needed):
+  1. Multi-turn tool loop on `claude-opus-5-5` (≥3 tool calls): thinking blocks round-trip without a 400, and the final answer uses the earlier tool results
+  2. Effort is applied: `high` vs `low` on the same prompt shows a clear difference in output tokens
+  3. Prompt caching: the second identical-prefix call reports cache-read tokens > 0
+  4. Structured output parses into a Pydantic model
+  5. Recorded cost matches a hand calculation from the usage numbers and the provider's price list
+- If any check fails and cannot be fixed by configuration or a LiteLLM upgrade: implement `llm/anthropic_client.py` with the official `anthropic` SDK behind the same `LLMClient` protocol (read the claude-api skill's Python README + tool-use docs first), route Claude roles to it via config, and record the reason in this Phase's completion notes
+
+Completion notes:
+
+---
+
+## Phase 4 — Golden challenges + solver + S3 render + S4 grade
+
+Run the first half of Module 2 end to end on hand-written challenges, without the constructor.
+
+- [ ] `tests/fixtures/golden/`: 3 hand-written small challenges (one per problem type, based on classic papers/textbook results with well-established answers — e.g. a coupled quantum harmonic oscillator with a changed parameter, the Ising transfer-matrix method applied to a specific lattice, an intermediate step of a known derivation), each with a full `Challenge` JSON + reference-solution code, plus 3 **deliberately broken variants**:
+  - `*_rubric_bug`: a wrong step in the reference solution → wrong standard answer
+  - `*_task_missing`: the prompt omits a required condition (e.g. a normalization convention)
+  - `*_agent_hard`: the challenge is fine but hard (Agent label expected)
+- [ ] `solvers/base.py`: `SolverBackend` protocol: `run_whole(view) -> Trajectory`, `run_checkpoints(view, oracle: Callable[[item_id], value]) -> Trajectory`
+- [ ] `solvers/native.py`: uses the hand-written loop; the only tools are `code_exec` (network-free sandbox) and `finish(code)`; prompt templates `prompts/solver_whole.md`, `prompts/solver_checkpoint.md`
+- [ ] `stages/s3_render.py`:
+  - Run A: setup + challenge question → the final answer function
+  - Run B: in one conversation, cp1..cpN → final; after each answer, the harness appends "the correct answer to this item is X" (value only)
+  - Write `solver_view.json` (audit of exactly what the solver saw) and both trajectories
+- [ ] `stages/s4_score.py`: Run A grades only `final`; Run B grades every item; merge into "satisfied at least once" per item; compute difficulty (solved / hard / unsolved); output the list of unsatisfied items
+
+**Acceptance**:
+- Unit tests (mock solver): every branch of the difficulty logic; oracle injection contains values only
+- Live: run the real solver on the 3 sound golden challenges, producing trajectories + scores at < $3 per challenge; `solver_view.json` contains no rubric/reference content
+
+Completion notes:
+
+---
+
+## Phase 5 — S5 attribution + S6 repair (validated on the broken golden challenges)
+
+- [ ] `prompts/attributor.md`: adapted from WorkGenesis D.6 for physics:
+  - Inputs: task prompt, relevant sections of the anchor paper (the parts of the PaperIndex that are cited), rubric, reference solution, both solver trajectories, unsatisfied items
+  - Per item: restate the requirement → find the first wrong step in the solver trajectory → check the corresponding reference-solution step (including its paper citation) → check whether the prompt is missing a condition / ambiguous → assign labels + evidence + tie-break
+  - Shared-cause merging: when several failed items trace back to the same earliest error, set `root_cause_item_id` and count it as one defect
+  - Classify only, never repair
+- [ ] Attributor tools: `code_exec` (re-run reference-solution code, recompute); `probe_original_setting`: run the solver's method (code extracted from its trajectory) on the paper's original setting and compare with the paper's number — reproducing the paper makes an Agent label less likely, failing makes it more likely (result written to `probe_result`)
+- [ ] `stages/s5_attribute.py`: fresh-context call; schema validation + consistency validation (each evidence locator must resolve in its material, e.g. the trajectory step number exists, the reference-solution step id exists); retry on failure
+- [ ] `prompts/repair.md` + `stages/s6_repair.py` (run by the constructor model):
+  - Rubric defect: fix the wrong reference-solution step → regenerate the standard answer → re-run the reference-solution code and `PaperConsistencyCheck` in the sandbox
+  - Task defect: change only the prompt; **automatically diff the standard answers; any change means an invalid repair, retry**
+  - Anchors are immutable (in code: anchors are read-only in the repair input, and the output schema contains no anchors)
+  - Write `repair.json` (what changed, and which defect it addresses)
+- [ ] The repaired challenge returns to S3 for re-rendering (fresh context), round + 1
+
+**Acceptance (the most important evaluation of the whole system)**:
+- On the 9 broken variants: `rubric_bug` → primary label Rubric, `task_missing` → primary label Task, `agent_hard` → Agent; at least 7/9 correct (record the confusion matrix in `docs/attribution_eval.md`)
+- After repairing `task_missing`, standard answers are unchanged; after repairing `rubric_bug`, the standard answer equals the correct value
+- Unit tests: invalid Task repairs (that change answers) are blocked; shared-cause merging logic
+
+Completion notes:
+
+---
+
+## Phase 6 — Paper sources + lineage memory
+
+- [ ] `sources/arxiv.py`: search by category + keywords (`arxiv` package) with rate limiting; download the e-print source tarball; compute SHA-256; cache in `data/cache/arxiv/`
+- [ ] `sources/latex.py`: find the main tex file, expand `\input/\include`, strip comments; parse the section tree, equation environments, `\label`s, and numbering (per-section/global counters, handle `align`/`eqnarray`/`\nonumber`); output a `PaperIndex` + LLM-friendly flattened text (equation numbers annotated next to equations)
+- [ ] `sources/pdf.py`: fallback when no source exists (`pdftotext`/Marker); equation numbers in the `PaperIndex` best effort, marked `source_type=pdf`
+- [ ] `memory/lineage.py` (SQLite): tables `anchors_used` (base arxiv_id, version, sha256, request_id, challenge_id, resulting quality, timestamp), `scenarios` (challenge_id, short scenario summary, problem types), `rejections` (reason); interface `is_used(arxiv_id|sha256)`, `recent_scenarios(subfield, k)`, `record(...)`
+- [ ] Citation checker `sources/citations.py`: given `Citation(section, eq_label/eq_number)`, check that it exists in the `PaperIndex` (used by S2 static validation)
+
+**Acceptance**:
+- 5 real quant-ph / stat-mech papers (cached as fixtures) parse successfully; manual spot-check that equation numbers match the PDF
+- Lineage dedup: different versions of the same paper count as the same anchor
+
+Completion notes:
+
+---
+
+## Phase 7 — S1 anchor discovery
+
+- [ ] `prompts/anchor_discovery.md`: structured after WorkGenesis D.1 (task, subfield description, lineage memory, tools, per-check judgments, metadata format, report failure honestly)
+- [ ] Constructor tools: `arxiv_search`, `arxiv_fetch` (download + parse → returns abstract, table of contents, equation count), `read_section`, `code_exec`
+- [ ] Six checks (deterministic + LLM mix, each recorded as pass/fail + reason):
+  1. **subfield fit**: arXiv primary category in the target categories + LLM judgment
+  2. **parseable format**: LaTeX source parses and equation numbers can be extracted (otherwise PDF fallback, downgraded)
+  3. **substance**: substantive derivations (threshold on numbered equations; not a review/erratum/conference abstract)
+  4. **veracity**: published (has journal-ref / DOI) or credible authors and citations; not withdrawn
+  5. **novelty**: arxiv_id/sha256 not in lineage; not a repeat of recent scenario summaries
+  6. **solvability**: the constructor names a specific result in the paper that can be reproduced in the sandbox with graduate-level physics + numerical/symbolic computation, and sketches how
+- [ ] `stages/s1_anchors.py`: search ↔ judge loop, up to `max_search_attempts`; writes `anchors/<id>/checks.json` plus `rejected_candidates` and `search_log`
+
+**Acceptance**: Live: 3 runs per subfield, each finding an anchor that passes all checks for < $2; human review finds checks.json reasonable; the second run does not pick the first run's paper.
+
+Completion notes:
+
+---
+
+## Phase 8 — S2 challenge construction
+
+- [ ] `prompts/construct.md`:
+  - First choose the problem type (one of three or a combination) and state "how it is checked against the paper":
+    - modified_result: change one condition (parameter, geometry, dimension, noise model, boundary condition); check = with the condition changed back, the answer reduces to the paper's result
+    - method_on_system: apply the paper's method to a concrete system the paper did not treat; check = applied to the paper's own example, the method gives the paper's result
+    - omitted_steps: ask for an intermediate quantity or special case the paper skips; check = the filled-in steps lead to the result the paper prints
+  - Generate TaskPrompt, Rubric, ReferenceSolution (each step with section/equation citations and assumptions), and PaperConsistencyCheck code together
+  - The setup must spell out conventions (units, signs, normalization) and state everything needed beyond standard graduate physics
+  - Avoid yes/no; 2–4 checkpoints (intermediate step / simplified version / special case)
+  - Best-effort second method: for items that can be recomputed by an independent method (analytic vs numeric, a different representation, limit checks), write the cross-check code
+- [ ] `stages/s2_construct.py` runs **static validation** after generation (all must pass before S3; otherwise send the errors back to the constructor to revise, counted against the budget):
+  - Schema valid; answer templates map one-to-one to rubric items
+  - Reference-solution code runs in the sandbox and its output matches the rubric's standard answers
+  - `PaperConsistencyCheck` runs and passes in the sandbox (agrees with the paper's value)
+  - Every citation exists in the `PaperIndex`
+  - Cross-check code (if any) agrees → `cross_checked=true`
+  - The TaskPrompt does not leak standard answers (string/number leak check)
+- [ ] S6 repairs reuse the same static validation
+
+**Acceptance**: Live: for the anchors from Phase 7, construct 2 challenges per subfield, all passing static validation; human spot-check of problem-type choice and completeness of conventions.
+
+Completion notes:
+
+---
+
+## Phase 9 — End-to-end orchestrator
+
+- [ ] `pipeline/state.py`: per-challenge state machine (`ANCHORED → CONSTRUCTED → RENDERED → SCORED → ATTRIBUTED → REPAIRED → ... → FINAL`), each transition written to disk; `resume` continues from the last completed state
+- [ ] `pipeline/orchestrator.py`:
+  - S1 → S2 → [S3 → S4 → (all satisfied → accept) | S5 → (only Agent left → unverified candidate) | S6 → back to S3], at most 3 rounds
+  - Rubric/Task defects still present after 3 rounds → rejected; reissue the same request **once** with a new anchor (`reissue_count`)
+  - Unverified candidate → strong_solver re-runs the failed items (Run A + Run B) → pass: validated + `rescued_by_strong_solver=true`; otherwise unverified
+  - Validated also requires "reference solution agrees with the paper" (PaperConsistencyCheck passes)
+  - Write to lineage memory (anchor, scenario summary, outcome, rejection reason)
+  - Write `final.json` and copy it to `pools/<quality>/`
+  - Budget: any `BudgetExceeded` → rejected(reason=budget), written to disk
+- [ ] CLI: `physforge run --subfield ... --n ...`, `physforge resume <rid>`, `physforge status <rid>`
+
+**Acceptance**:
+- Mock end-to-end tests cover every branch: pass on first try, pass after repair, only Agent left → rescue succeeds, only Agent left → unverified, rejected after 3 rounds → reissue, budget exceeded, killed mid-run then resumed
+- Live: `physforge run --subfield quant-ph --n 1` runs to completion at < $20 per challenge
+
+Completion notes:
+
+---
+
+## Phase 10 — Pilot run + review report + export
+
+- [ ] `report/`: `physforge report runs/<rid>` generates a single HTML/Markdown review page: the challenge (rendered LaTeX), rubric, reference solution (with paper citations linking to arXiv), per-round solver summaries and scores, attribution and repair records, cost
+- [ ] First inspect the schema of the CritPt HF dataset (`CritPt-Benchmark/CritPt`), then write `export/critpt.py`: export CritPt-style JSONL / HF dataset from the pools (a public version without hidden reference solutions + an internal version with them)
+- [ ] Pilot: ~3 requests each for `quant-ph` and `stat-mech`
+- [ ] Write `docs/pilot_report.md`: yield, quality/difficulty distribution, Rubric/Task defects per round (compared with WorkGenesis's 1.66/0.92 → 0), average cost, issues found in human spot-checks, next improvements
+
+**Acceptance**: at least 1–2 validated challenges per subfield; human review confirms the physics is correct, answers are auto-gradable, and citations are accurate.
+
+Completion notes:
+
+---
+
+## Phase 11 — Later (schedule after the pilot)
+
+- [ ] `StirrupSolverBackend`: first read the Stirrup source to confirm how multi-turn message injection and history export work, implement `SolverBackend`, and compare with the native backend on the golden challenges
+- [ ] Support PhD theses / non-arXiv sources (web_search + web_fetch, following WorkGenesis's SerpAPI setup)
+- [ ] Concurrency (asyncio parallel challenges, sandbox pool) and batched resume
+- [ ] More subfields (hep-th, gr-qc, astro-ph, flu-dyn, …) — only `configs/subfields.yaml` + possibly subfield-specific prompt hints change
+- [ ] SFT/RL export formats (messages JSONL; prompt + verifier)
+- [ ] A systematic evaluation set for attribution quality (larger set of broken golden variants)
