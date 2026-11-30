@@ -87,7 +87,10 @@ class BudgetConfig(_Strict):
 
 
 class SandboxConfig(_Strict):
-    backend: Literal["e2b", "docker"] = "e2b"
+    # e2b (default) and docker isolate code; local runs it without isolation
+    # (trusted code only: development and tests).
+    backend: Literal["e2b", "docker", "local"] = "e2b"
+    allow_unsafe_local: bool = False
     e2b_template: str = "physforge-sandbox"
     docker_image: str = "physforge-sandbox:latest"
     timeout_s: int = Field(default=120, gt=0)

@@ -34,7 +34,8 @@ budget:
       cache_read_per_mtok: 0.2
 
 sandbox:
-  backend: e2b            # e2b | docker
+  backend: e2b            # e2b | docker | local (local = NO isolation; trusted code only)
+  allow_unsafe_local: false
   e2b_template: physforge-sandbox
   docker_image: physforge-sandbox:latest
   timeout_s: 120

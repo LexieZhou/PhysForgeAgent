@@ -97,20 +97,24 @@ Completion notes:
 
 ## Phase 2 — Sandbox
 
-- [ ] `sandbox/base.py`: `Sandbox` protocol (async context manager): `run_python(code, timeout) -> ExecResult(stdout, stderr, exit_code, duration)`, `write_file`, `read_file`; constructor parameter `network: bool`
-- [ ] `sandbox/image/requirements.txt`: numpy, scipy, sympy, mpmath, matplotlib, qutip, networkx, etc. (shared by both backends)
-- [ ] `sandbox/docker.py`: `DockerSandbox` (`--network none` when `network=False`, CPU/memory/timeout limits, non-root) + `sandbox/image/Dockerfile`
-- [ ] `sandbox/e2b.py`: `E2BSandbox` (custom template, build files `sandbox/image/e2b.Dockerfile` + `e2b.toml`); confirm how E2B disables networking (template/sandbox network config); if networking cannot be fully disabled, give the solver no network tools and document this in the README
-- [ ] `grading/executor.py`: put the solver's submitted code + a harness into the sandbox, call the answer functions, serialize results to JSON (numbers, `sympy.srepr` strings; for the function form, evaluate on the test inputs inside the sandbox), then pass them to `dispatcher.grade` on the host
-- [ ] The same executor runs the **reference-solution code** and the `PaperConsistencyCheck`
-- [ ] Defense in depth for symbolic answers: parse submitted expressions inside the sandbox too and return a normalized `srepr`, so host-side parsing only ever sees sandbox-normalized text
+- [x] `sandbox/base.py`: `Sandbox` protocol (async context manager): `run_python(code, timeout) -> ExecResult(stdout, stderr, exit_code, duration)`, `write_file`, `read_file`; constructor parameter `network: bool`
+- [x] `sandbox/image/requirements.txt`: numpy, scipy, sympy, mpmath, matplotlib, qutip, networkx, etc. (shared by both backends)
+- [x] *(as `sandbox/docker_sandbox.py`; verified on Colima 2026-11-30)* `sandbox/docker.py`: `DockerSandbox` (`--network none` when `network=False`, CPU/memory/timeout limits, non-root) + `sandbox/image/Dockerfile`
+- [ ] *(code written as `sandbox/e2b_sandbox.py`; **not yet run** — no `E2B_API_KEY`)* `sandbox/e2b.py`: `E2BSandbox` (custom template, build files `sandbox/image/e2b.Dockerfile` + `e2b.toml`); confirm how E2B disables networking (template/sandbox network config); if networking cannot be fully disabled, give the solver no network tools and document this in the README
+- [x] `grading/executor.py`: put the solver's submitted code + a harness into the sandbox, call the answer functions, serialize results to JSON (numbers, `sympy.srepr` strings; for the function form, evaluate on the test inputs inside the sandbox), then pass them to `dispatcher.grade` on the host
+- [x] The same executor runs the **reference-solution code** and the `PaperConsistencyCheck`
+- [x] Defense in depth for symbolic answers: parse submitted expressions inside the sandbox too and return a normalized `srepr`, so host-side parsing only ever sees sandbox-normalized text
 
 **Acceptance**:
 - Both backends pass the same contract test suite (parametrized): execution, timeout, exceptions, `urllib` requests fail when `network=False`
 - End to end: a hand-written submission file → sandbox execution → grading → correct `ScoreReport`
 - `physforge grade <challenge.json> <submission.py>` works
 
+Status: everything passes on the `local` and `docker` backends (contract suite, executor, end-to-end, CLI). **Still open:** run the contract suite and the end-to-end test on `e2b` (set `E2B_API_KEY`, `physforge sandbox build --backend e2b`, `pytest -m live tests/sandbox tests/grading/test_executor.py`). The e2b tests are skipped automatically until then (they are also marked `live`).
+
 Completion notes:
+- 2026-11-30: Code complete; Docker/E2B verification pending (see Status). Deviations from the plan: backend modules are `docker_sandbox.py` / `e2b_sandbox.py`, and there is a third `local_sandbox.py` (subprocess + macOS `sandbox-exec` network deny; opt-in via `allow_unsafe_local`; trusted code only). The E2B template is built with the SDK's `Template()` builder from the same `requirements.txt` (no `e2b.Dockerfile`/`e2b.toml`). E2B blocks network with `allow_internet_access=False`, so no README caveat is needed. Added `ReferenceSolution.answer_code`, the reference implementation of every answer function, graded through the same harness as a submission. The harness (`grading/harness_script.py`) is the only code we place next to solver code; it receives function names, forms and function-form test inputs, never answers. Results carry a per-run nonce, so a forged result file is rejected. Symbolic answers are normalized to `srepr` inside the sandbox. New CLI: `physforge grade`, `physforge sandbox build|check`. Added matplotlib/networkx/qutip to dev deps so the local backend matches the image. 210 tests pass, 12 skipped (docker/e2b); ruff + mypy clean.
+- 2026-11-30: Docker backend verified on Colima (macOS arm64): 9 contract tests + end-to-end grading pass, `physforge grade --backend docker` gives the correct pass/fail, and hand probes confirm a non-root user, read-only system dirs, OOM kill at the memory limit, fork limit (~253), and no DNS/network. 222 tests pass with docker enabled. Gotcha: a stale `"credsStore": "desktop"` in `~/.docker/config.json` (left over from Docker Desktop) breaks image builds; `build_docker_image` now explains this.
 
 ---
 

@@ -33,16 +33,19 @@ def make_task(n_checkpoints: int = 2) -> TaskPrompt:
         for i in range(1, n_checkpoints + 1)
     ]
     forms = ["numeric", "symbolic", "function", "numeric"]
-    templates = [
-        AnswerTemplate(
-            item_id=f"cp{i}",
-            function_name=f"answer_cp{i}",
-            signature=f"def answer_cp{i}():",
-            docstring="Return the value.",
-            answer_form=forms[(i - 1) % len(forms)],  # type: ignore[arg-type]
+    templates = []
+    for i in range(1, n_checkpoints + 1):
+        form = forms[(i - 1) % len(forms)]
+        args = "x: float" if form == "function" else ""
+        templates.append(
+            AnswerTemplate(
+                item_id=f"cp{i}",
+                function_name=f"answer_cp{i}",
+                signature=f"def answer_cp{i}({args}):",
+                docstring="Return the value.",
+                answer_form=form,  # type: ignore[arg-type]
+            )
         )
-        for i in range(1, n_checkpoints + 1)
-    ]
     templates.append(
         AnswerTemplate(
             item_id="final",
@@ -81,6 +84,21 @@ def _rubric_item(item_id: str, form: str) -> Any:
     )
 
 
+_ANSWER_BODIES = {
+    "numeric": "def {name}():\n    return 0.25\n",
+    "symbolic": "def {name}():\n    return " + repr(SECRET_ANSWER + "**2") + "\n",
+    "function": "def {name}(x):\n    return x**2\n",
+}
+
+
+def reference_answer_code(task: TaskPrompt) -> str:
+    """A correct submission for ``make_challenge`` (the reference answer_code)."""
+    return "\n".join(
+        _ANSWER_BODIES[str(t.answer_form)].format(name=t.function_name)
+        for t in task.answer_templates
+    )
+
+
 def make_challenge(n_checkpoints: int = 2, **overrides: Any) -> Challenge:
     task = make_task(n_checkpoints)
     items = [_rubric_item(t.item_id, str(t.answer_form)) for t in task.answer_templates]
@@ -95,6 +113,7 @@ def make_challenge(n_checkpoints: int = 2, **overrides: Any) -> Challenge:
             for i in range(len(task.item_ids))
         ],
         answer_steps={iid: f"s{i}" for i, iid in enumerate(task.item_ids)},
+        answer_code=reference_answer_code(task),
         consistency_check=PaperConsistencyCheck(
             description="Revert detuning to zero; recover eq. (12).",
             code="assert True",

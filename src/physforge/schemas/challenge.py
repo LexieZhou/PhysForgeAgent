@@ -310,6 +310,11 @@ class PaperConsistencyCheck(Schema):
 class ReferenceSolution(Schema):
     steps: list[SolutionStep] = Field(min_length=1)
     answer_steps: dict[str, str] = Field(description="item_id -> step_id that yields its answer")
+    answer_code: str = Field(
+        min_length=1,
+        description="Python source implementing every answer-template function; graded "
+        "through the same sandbox harness as a solver submission, it must pass the rubric",
+    )
     consistency_check: PaperConsistencyCheck
 
     def step(self, step_id: str) -> SolutionStep:
