@@ -13,6 +13,7 @@ from physforge.schemas.labels import Difficulty, RunId
 class Usage(Schema):
     input_tokens: int = 0
     output_tokens: int = 0
+    reasoning_tokens: int = 0  # thinking tokens, already included in output_tokens
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     cost_usd: float = 0.0
@@ -21,6 +22,7 @@ class Usage(Schema):
         return Usage(
             input_tokens=self.input_tokens + other.input_tokens,
             output_tokens=self.output_tokens + other.output_tokens,
+            reasoning_tokens=self.reasoning_tokens + other.reasoning_tokens,
             cache_read_tokens=self.cache_read_tokens + other.cache_read_tokens,
             cache_write_tokens=self.cache_write_tokens + other.cache_write_tokens,
             cost_usd=self.cost_usd + other.cost_usd,
@@ -38,6 +40,9 @@ class Message(Schema):
     content: str | None = None
     tool_calls: list[ToolCall] = Field(default_factory=list)
     tool_call_id: str | None = None
+    # Mark the end of a stable prefix (system prompt, paper text) for prompt caching.
+    # Honoured for Claude models; ignored elsewhere (OpenAI caches prefixes automatically).
+    cache: bool = False
     # Provider message exactly as returned (e.g. thinking blocks), replayed unchanged.
     raw: dict[str, Any] | None = None
 

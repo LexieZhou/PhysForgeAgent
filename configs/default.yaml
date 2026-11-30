@@ -25,13 +25,15 @@ roles:
 
 budget:
   max_usd_per_challenge: 20.0
-  # Per-model price overrides (USD per million tokens), used when LiteLLM's cost map
-  # is missing or stale for a model.
+  # Per-model price overrides (USD per million tokens). When set, they replace LiteLLM's
+  # cost map for that model (which is pinned to the copy bundled with the installed LiteLLM).
+  # Opus 5.5 prices checked against Anthropic's price list on 2026-11-30.
   price_overrides:
     anthropic/claude-opus-5-5:
       input_per_mtok: 4.0
       output_per_mtok: 20.0
       cache_read_per_mtok: 0.2
+      cache_write_per_mtok: 5.0   # 5-minute cache writes = 1.25x input
 
 sandbox:
   backend: e2b            # e2b | docker | local (local = NO isolation; trusted code only)

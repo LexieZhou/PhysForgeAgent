@@ -107,3 +107,32 @@ def test_env_var_selects_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setenv("PHYSFORGE_CONFIG", str(_write_config(tmp_path, mutate)))
     assert load_config().budget.max_usd_per_challenge == 7.5
+
+
+def test_dev_config_loads_and_keeps_solver_independent():
+    from physforge.config import DEFAULT_CONFIG_PATH
+
+    cfg = load_config(DEFAULT_CONFIG_PATH.parent / "dev.yaml")
+    assert cfg.roles.solver.model != cfg.roles.constructor.model
+    assert cfg.roles.strong_solver.model != cfg.roles.constructor.model
+    assert cfg.subfields  # subfields.yaml is merged for any config in configs/
+    for role in ("constructor", "solver", "attributor", "strong_solver"):
+        assert getattr(cfg.roles, role).model in cfg.budget.price_overrides
+
+
+@pytest.mark.parametrize("name", ["default.yaml", "dev.yaml"])
+def test_price_overrides_match_published_price_list(name: str):
+    from physforge.config import DEFAULT_CONFIG_PATH
+    from tests.price_list import PRICE_LIST
+
+    cfg = load_config(DEFAULT_CONFIG_PATH.parent / name)
+    for model, price in cfg.budget.price_overrides.items():
+        listed = PRICE_LIST.get(model)
+        if listed is None:
+            continue  # placeholder models (e.g. the default solver) are not price-checked
+        assert (
+            price.input_per_mtok,
+            price.output_per_mtok,
+            price.cache_read_per_mtok,
+            price.cache_write_per_mtok,
+        ) == (listed["input"], listed["output"], listed["cache_read"], listed["cache_write"]), model

@@ -120,8 +120,8 @@ Completion notes:
 
 ## Phase 3 — LLM layer + agent loop + budget
 
-- [ ] `llm/base.py`: `LLMClient` protocol: `complete(messages, tools, output_schema?, **role_params) -> LLMResponse` (content blocks, tool calls, stop_reason, usage, cost)
-- [ ] `llm/litellm_client.py`: the only client, used for every role and provider; normalized into `LLMResponse`. Must handle:
+- [x] `llm/base.py`: `LLMClient` protocol: `complete(messages, tools, output_schema?, **role_params) -> LLMResponse` (content blocks, tool calls, stop_reason, usage, cost)
+- [x] `llm/litellm_client.py`: the only client, used for every role and provider; normalized into `LLMResponse`. Must handle:
   - per-role params from config (effort / reasoning_effort, max_tokens); never send `temperature`/`top_p`/`top_k` or disabled thinking to Claude models
   - streaming for long outputs
   - preserving thinking blocks / reasoning fields in the returned assistant message so the agent loop can pass them back unchanged
@@ -130,13 +130,13 @@ Completion notes:
   - finish reasons: map `refusal` and `max_tokens`/`length` to explicit errors
   - retries with backoff on rate limits / 5xx; no retry on 4xx validation errors
   - cost from LiteLLM's cost map, with per-model overrides from config
-- [ ] `llm/mock.py`: `MockLLMClient` (scripted responses / replay from recorded files), used by all unit tests
-- [ ] `llm/registry.py`: return a client for a role based on config
-- [ ] `llm/budget.py`: `BudgetTracker` (accumulates cost per request, raises `BudgetExceeded` over the cap); price table in config
-- [ ] `llm/logging.py`: write every call to `runs/<rid>/llm_calls.jsonl` (role, model, tokens, cost, latency, stop_reason)
-- [ ] `agent/tools.py`: `Tool` (name, description, Pydantic parameter model, async executor)
-- [ ] `agent/loop.py`: `run_agent(client, system, messages, tools, max_turns, finish_tool) -> AgentResult(trajectory, finish_args)`; supports **the caller appending user messages between runs and continuing** (required by Run B's oracle carryover); tool-result truncation policy; on schema validation failure, send the error back so the model can retry
-- [ ] `agent/structured.py`: `structured_call(role, prompt, OutputModel)` — a single structured-output call + validation + retry (for the constructor/attributor's non-agentic steps)
+- [x] `llm/mock.py`: `MockLLMClient` (scripted responses / replay from recorded files), used by all unit tests
+- [x] `llm/registry.py`: return a client for a role based on config
+- [x] `llm/budget.py`: `BudgetTracker` (accumulates cost per request, raises `BudgetExceeded` over the cap); price table in config
+- [x] *(as `llm/call_log.py`, to avoid shadowing the stdlib module)* `llm/logging.py`: write every call to `runs/<rid>/llm_calls.jsonl` (role, model, tokens, cost, latency, stop_reason)
+- [x] `agent/tools.py`: `Tool` (name, description, Pydantic parameter model, async executor)
+- [x] `agent/loop.py`: `run_agent(client, system, messages, tools, max_turns, finish_tool) -> AgentResult(trajectory, finish_args)`; supports **the caller appending user messages between runs and continuing** (required by Run B's oracle carryover); tool-result truncation policy; on schema validation failure, send the error back so the model can retry
+- [x] `agent/structured.py`: `structured_call(role, prompt, OutputModel)` — a single structured-output call + validation + retry (for the constructor/attributor's non-agentic steps)
 
 **Acceptance**:
 - With MockLLMClient: multi-turn tool loop, finish, max_turns, schema retry, continuing after appended messages, budget exceeded
@@ -149,7 +149,11 @@ Completion notes:
   5. Recorded cost matches a hand calculation from the usage numbers and the provider's price list
 - If any check fails and cannot be fixed by configuration or a LiteLLM upgrade: implement `llm/anthropic_client.py` with the official `anthropic` SDK behind the same `LLMClient` protocol (read the claude-api skill's Python README + tool-use docs first), route Claude roles to it via config, and record the reason in this Phase's completion notes
 
+Status: code complete; MockLLMClient acceptance tests and 22 fake-endpoint tests pass. **Live checks passed on `configs/dev.yaml` (2026-11-30):** smoke test for all 4 roles (Sonnet 5.5 constructor/attributor, DeepSeek Flash solver, DeepSeek V4 Pro strong solver) and Claude checks 1–5 on Sonnet 5.5 — so LiteLLM is sufficient and **no native Anthropic client is needed**. **Still open before pilot runs:** run checks 1–5 once on Opus 5.5 (`uv run pytest -m live tests/llm -s` with `default.yaml`; < $1) — Opus 5.5 enforces preserved thinking more strictly — and replace the placeholder solver models in `default.yaml`.
+
 Completion notes:
+- 2026-11-30: Code complete; live checks pending (see Status). What the fake-endpoint tests pin down for Claude through LiteLLM 1.111: `effort` → `reasoning_effort` → `thinking={"type":"adaptive","display":"summarized"}` + `output_config.effort`; no effort → no thinking config sent (never `disabled`); thinking blocks round-trip byte-for-byte (assistant message stored as LiteLLM's dump in `Message.raw`); parallel tool results go back in one user message; streaming reassembles thinking + signature, text, tool-call JSON and cache usage; top-level `cache_control` passes through; LiteLLM does not retry on top of ours (`num_retries=0`). Decisions/deviations: LiteLLM's cost map is pinned to the bundled copy (`LITELLM_LOCAL_MODEL_COST_MAP=True`, no network fetch at import) and `budget.price_overrides` wins when set (Opus 5.5: $4/$20, cache read $0.2, cache write $5 — matches both the price list and the bundled map); Claude roles stream by default (`RoleConfig.stream`, plus `timeout_s`, `max_retries`); prompt caching = automatic top-level caching + up to 3 explicit breakpoints via `Message.cache`; structured output goes out as LiteLLM's top-level `output_format` (deprecated in favour of `output_config.format`) — live check 4 decides whether that is acceptable; refusals (`content_filter`) and `length` raise after the call is charged and logged; `structured_call(client, messages, Model)` takes a client rather than a role name; finish-tool validation errors and `ToolError`s go back to the model, other tool exceptions propagate. Added `configs/dev.yaml` (user's choice, 2026-11-30): Sonnet 5.5 constructor/attributor + DeepSeek Flash / V4 Pro solvers, $5 cap, docker sandbox; prices checked against Anthropic's and DeepSeek's price lists (DeepSeek at peak rates; `tests/price_list.py` + a config test keep overrides honest). DeepSeek thinking mode needs `reasoning_content` passed back in tool calls — covered by the `raw` replay and a fake-endpoint test. For OpenAI reasoning models with tools LiteLLM bridges to the Responses API, so the per-role smoke test runs a 2-turn tool loop to cover message replay. 278 tests pass; ruff + mypy clean.
+- 2026-11-30: Live run on `dev.yaml` (cost: a few cents). Two checks were redesigned after looking at raw responses, not loosened: (a) adaptive thinking skips trivial steps — at low/medium effort, or on easy tool calls, Claude may not think at all — so check 1 now makes each next key depend on reasoning (NATO[value mod 26]) and asserts thinking blocks from *middle* turns were replayed (2 per run, signatures intact, no 400); (b) effort shows up in thinking tokens, not total output (low: 0 thinking, ~250 visible tokens; high: ~200–240 thinking, terse answer), so check 2 compares `reasoning_tokens`. Added `Usage.reasoning_tokens` (and to `llm_calls.jsonl`) to make thinking spend visible. Prompt caching: second call read 18.9k cached tokens; recorded cost == hand calculation from the price list, and LiteLLM's bundled map agrees.
 
 ---
 

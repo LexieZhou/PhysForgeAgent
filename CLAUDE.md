@@ -60,7 +60,7 @@ Hard rules:
 
 - **Python 3.12**, dependencies managed with `uv` (`uv sync`, `uv run ...`).
 - **Provider-agnostic LLM layer**: `physforge.llm.LLMClient` protocol, implemented by a single `LiteLLMClient` for **all** roles and providers (Anthropic, OpenAI, Gemini, vLLM, ...).
-  - Role → model mapping lives only in `configs/*.yaml` (LiteLLM model strings, e.g. `anthropic/claude-opus-5-5`); **hardcoding model names in code is not allowed**.
+  - Role → model mapping lives only in `configs/*.yaml` (`default.yaml` = pilot; `dev.yaml` = cheap models for debugging: Sonnet 5.5 + DeepSeek; LiteLLM model strings, e.g. `anthropic/claude-opus-5-5`); **hardcoding model names in code is not allowed**.
   - Code outside `physforge/llm/` must depend only on the `LLMClient` protocol, never import `litellm` directly.
   - A native `AnthropicClient` (official `anthropic` SDK) is a **fallback only**: add it only if the Phase 3 live checks show LiteLLM losing a Claude feature we need (see plan.md Phase 3). Before writing it, read the claude-api skill's Python README / tool-use docs — do not write SDK calls from memory.
 - **Hand-written agent loop** (`physforge.agent.loop`); no LangGraph / Agent SDK / Stirrup. The solver's tool semantics mirror Stirrup (`code_exec` + `finish`) so a `StirrupSolverBackend` can be added later (see the last Phase in plan.md).
@@ -110,7 +110,7 @@ Each stage's output is written to disk before the next stage starts; the orchest
 ## Budget
 
 - Pilot: **$20 cap per challenge**, mostly serial. `physforge.llm.budget.BudgetTracker` accumulates cost per request and raises `BudgetExceeded` over the cap; the orchestrator marks that challenge `rejected(reason=budget)` and writes it to disk.
-- Tests always use `MockLLMClient` / recorded responses — **unit tests must never make real API calls**. Integration tests that make real calls are marked `@pytest.mark.live` and skipped by default.
+- Tests always use `MockLLMClient` / recorded responses, or the local fake Anthropic endpoint (`tests/llm/fake_anthropic.py`) to test the real `LiteLLMClient` — **unit tests must never make real API calls**. Integration tests that make real calls are marked `@pytest.mark.live` and skipped by default.
 
 ## Common commands
 
@@ -118,6 +118,7 @@ Each stage's output is written to disk before the next stage starts; the orchest
 uv sync                                   # install dependencies
 uv run pytest                             # unit tests (no real API calls)
 uv run pytest -m live                     # integration tests (costs money, needs API keys)
+PHYSFORGE_CONFIG=configs/dev.yaml uv run pytest -m live tests/llm -s   # same, cheap models
 uv run ruff check . && uv run ruff format .
 uv run mypy src
 uv run physforge run --subfield quant-ph --n 1        # run one synthesis request

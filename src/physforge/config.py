@@ -37,11 +37,19 @@ class RoleConfig(_Strict):
     )
     effort: Effort | None = None
     max_tokens: int = Field(default=32000, gt=0)
+    # None = stream for Claude models (long outputs), plain requests for others.
+    stream: bool | None = None
+    timeout_s: float = Field(default=900.0, gt=0)
+    max_retries: int = Field(default=4, ge=0, description="retries on rate limits / 5xx")
     extra_params: dict[str, Any] = Field(default_factory=dict)
 
     @property
     def is_claude(self) -> bool:
         return "claude" in self.model.lower()
+
+    @property
+    def use_streaming(self) -> bool:
+        return self.is_claude if self.stream is None else self.stream
 
     @model_validator(mode="after")
     def _check_claude_params(self) -> RoleConfig:
@@ -79,6 +87,7 @@ class ModelPrice(_Strict):
     input_per_mtok: float = Field(ge=0)
     output_per_mtok: float = Field(ge=0)
     cache_read_per_mtok: float | None = Field(default=None, ge=0)
+    cache_write_per_mtok: float | None = Field(default=None, ge=0)
 
 
 class BudgetConfig(_Strict):

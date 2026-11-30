@@ -1,0 +1,70 @@
+# PhysForge cheap development configuration.
+# Use it with:  PHYSFORGE_CONFIG=configs/dev.yaml uv run ...   or   physforge <cmd> --config configs/dev.yaml
+# Same pipeline as default.yaml with cheaper models, for debugging the pipeline end to end.
+# Challenges produced with this config are for development only, not for the pilot pools.
+
+roles:
+  constructor:
+    model: anthropic/claude-sonnet-5-5   # $2 / $10 per MTok (Opus 5.5: $4 / $20)
+    effort: high          # Sonnet 5.5's default; set explicitly
+    max_tokens: 64000
+  attributor:
+    model: anthropic/claude-sonnet-5-5
+    effort: high
+    max_tokens: 32000
+  solver:
+    # Different model family from the constructor. Thinking is on; DeepSeek accepts
+    # low / high / max effort (LiteLLM maps medium -> high).
+    model: deepseek/deepseek-flash       # DeepSeek-V4.1-Flash; $0.30 / $1.20 (peak)
+    effort: high
+    max_tokens: 32000
+  strong_solver:
+    model: deepseek/deepseek-v4-pro      # $1.32 / $3.96 (peak)
+    effort: max
+    max_tokens: 64000
+
+budget:
+  max_usd_per_challenge: 5.0
+  # USD per million tokens, checked against the providers' price lists on 2026-11-30.
+  # DeepSeek charges half these rates off-peak; budgeting at peak rates is conservative.
+  price_overrides:
+    anthropic/claude-sonnet-5-5:
+      input_per_mtok: 2.0
+      output_per_mtok: 10.0
+      cache_read_per_mtok: 0.1
+      cache_write_per_mtok: 2.5   # 5-minute cache writes = 1.25x input
+    deepseek/deepseek-flash:
+      input_per_mtok: 0.3         # cache miss
+      output_per_mtok: 1.2
+      cache_read_per_mtok: 0.006  # cache hit
+      cache_write_per_mtok: 0.3   # DeepSeek bills cache writes as ordinary input
+    deepseek/deepseek-v4-pro:
+      input_per_mtok: 1.32
+      output_per_mtok: 3.96
+      cache_read_per_mtok: 0.044
+      cache_write_per_mtok: 1.32
+
+sandbox:
+  backend: docker         # verified locally (Colima); switch to e2b once E2B_API_KEY is set
+  allow_unsafe_local: false
+  e2b_template: physforge-sandbox
+  docker_image: physforge-sandbox:latest
+  timeout_s: 120
+  memory_mb: 2048
+  cpus: 2.0
+
+pipeline:
+  max_rounds: 3
+  max_reissue: 1
+  max_schema_retries: 3
+  min_checkpoints: 2
+  max_checkpoints: 4
+  max_search_attempts: 20
+  solver_max_turns: 40
+  agent_max_turns: 60
+
+paths:
+  runs_dir: runs
+  pools_dir: pools
+  data_dir: data
+  cache_dir: data/cache

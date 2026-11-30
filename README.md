@@ -17,6 +17,20 @@ uv run physforge config   # validate and print the resolved config
 uv run pytest
 ```
 
+## Configs
+
+| Config | Constructor / attributor | Solver / strong solver | Budget per challenge |
+|---|---|---|---|
+| `configs/default.yaml` (pilot) | Claude Opus 5.5 | placeholders (`openai/gpt-5.5`) — set before real runs | $20 |
+| `configs/dev.yaml` (cheap, for debugging) | Claude Sonnet 5.5 | DeepSeek Flash / DeepSeek V4 Pro | $5 |
+
+Pick one with `--config configs/dev.yaml` or `PHYSFORGE_CONFIG=configs/dev.yaml`. The dev config needs
+`ANTHROPIC_API_KEY` and `DEEPSEEK_API_KEY` in `.env`. Live LLM checks with it:
+
+```bash
+PHYSFORGE_CONFIG=configs/dev.yaml uv run pytest -m live tests/llm -s
+```
+
 ## Sandboxes
 
 All solver code, reference code and grading harness runs happen in a sandbox with **no network**.

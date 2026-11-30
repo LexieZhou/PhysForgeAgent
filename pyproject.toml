@@ -72,3 +72,7 @@ addopts = "-m 'not live'"
 markers = [
     "live: makes real API / sandbox calls (costs money; run with -m live)",
 ]
+filterwarnings = [
+    # LiteLLM's own TypedDicts trigger this pydantic warning on import; not our code.
+    "ignore:.*`ReadOnly` qualifier:UserWarning",
+]
