@@ -16,9 +16,16 @@ from physforge import __version__
 from physforge.config import Config, ConfigError, SandboxConfig, load_config
 from physforge.grading.base import GradingSpecError
 from physforge.grading.executor import grade_submission
-from physforge.sandbox import ExecResult, SandboxError, create_sandbox
+from physforge.llm import BudgetExceeded, BudgetTracker, CallLogger, LLMError
+from physforge.llm.registry import client_for_role
+from physforge.pipeline.artifacts import RunPaths, load_challenge, write_json
+from physforge.sandbox import ExecResult, Sandbox, SandboxError, create_sandbox
 from physforge.sandbox.build import build_docker_image, build_e2b_template
 from physforge.schemas import Challenge, ItemScore, RunId, ScoreReport
+from physforge.schemas.base import utcnow
+from physforge.solvers import NativeSolver
+from physforge.stages.s3_render import render_challenge
+from physforge.stages.s4_score import score_runs
 
 app = typer.Typer(
     name="physforge",
@@ -118,9 +125,88 @@ def _sandbox_cfg(cfg: Config, backend: str | None) -> SandboxConfig:
     return cfg.sandbox.model_copy(update=update)
 
 
+def _load_challenge(path: Path) -> Challenge:
+    try:
+        return load_challenge(path)
+    except (OSError, ValueError) as e:
+        err_console.print(f"[red]cannot load challenge {path}: {e}[/]")
+        raise typer.Exit(code=2) from None
+
+
+def _score_table(title: str, scores: list[ItemScore]) -> Table:
+    table = Table(title=title)
+    for col in ("item", "run", "result", "method", "detail"):
+        table.add_column(col)
+    for sc in scores:
+        mark = "[green]PASS[/]" if sc.passed else "[red]FAIL[/]"
+        table.add_row(sc.item_id, str(sc.run), mark, sc.method or "", sc.detail[:120])
+    return table
+
+
+@app.command()
+def solve(
+    challenge: Annotated[Path, typer.Argument(help="Challenge JSON or YAML file.")],
+    out: Annotated[
+        Path | None, typer.Option(help="Run directory (default: <runs_dir>/solve-<time>-<id>).")
+    ] = None,
+    backend: BackendOpt = None,
+    config: ConfigOpt = None,
+) -> None:
+    """Render one challenge with the configured solver (S3: Run A + Run B) and grade it (S4)."""
+    cfg = _load(config)
+    sb_cfg = _sandbox_cfg(cfg, backend)
+    if sb_cfg.backend == "local":
+        err_console.print(
+            "[red]solver code is untrusted: `solve` needs an isolating sandbox (docker or e2b)[/]"
+        )
+        raise typer.Exit(code=2)
+    ch = _load_challenge(challenge)
+    stamp = utcnow().strftime("%Y%m%dT%H%M%S")
+    run = RunPaths(out or cfg.paths.runs_dir / f"solve-{stamp}-{ch.challenge_id}")
+    paths = run.round(ch.challenge_id, ch.round)
+    write_json(paths.challenge, ch)
+    budget = BudgetTracker(cfg.budget.max_usd_per_challenge)
+    client = client_for_role(cfg, "solver", budget=budget, call_log=CallLogger(run.llm_calls))
+
+    def sandbox_factory() -> Sandbox:
+        return create_sandbox(sb_cfg, network=False)
+
+    solver = NativeSolver(
+        client,
+        sandbox_factory,
+        max_turns=cfg.pipeline.solver_max_turns,
+        code_timeout_s=sb_cfg.timeout_s,
+        grading_timeout_s=sb_cfg.timeout_s,
+    )
+
+    async def _go() -> ScoreReport:
+        rendered = await render_challenge(ch, solver, paths)
+        return await score_runs(
+            ch, rendered.run_a, rendered.run_b, sandbox_factory=sandbox_factory, paths=paths
+        )
+
+    console.print(f"solver {client.model} on {ch.challenge_id} -> {paths.dir}")
+    try:
+        report = asyncio.run(_go())
+    except BudgetExceeded as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=3) from None
+    except (LLMError, SandboxError) as e:
+        err_console.print(f"[red]solve failed: {e}[/]")
+        raise typer.Exit(code=2) from None
+    finally:
+        write_json(run.cost, budget.summary())
+    console.print(_score_table(f"{ch.challenge_id} — round {ch.round}", report.scores))
+    unsatisfied = ", ".join(report.unsatisfied_items()) or "none"
+    console.print(
+        f"difficulty: [bold]{report.difficulty()}[/]   unsatisfied: {unsatisfied}   "
+        f"cost: ${budget.spent:.4f}"
+    )
+
+
 @app.command()
 def grade(
-    challenge: Annotated[Path, typer.Argument(help="Challenge JSON file.")],
+    challenge: Annotated[Path, typer.Argument(help="Challenge JSON or YAML file.")],
     submission: Annotated[Path, typer.Argument(help="Python file implementing answer functions.")],
     run: Annotated[str, typer.Option(help="A = final only, B = every item.")] = "B",
     items: Annotated[
@@ -132,11 +218,7 @@ def grade(
 ) -> None:
     """Grade a submission file against a challenge's rubric (exit 0 iff all items pass)."""
     cfg = _load(config)
-    try:
-        ch = Challenge.model_validate_json(challenge.read_text())
-    except (OSError, ValueError) as e:
-        err_console.print(f"[red]cannot load challenge {challenge}: {e}[/]")
-        raise typer.Exit(code=2) from None
+    ch = _load_challenge(challenge)
     try:
         source = submission.read_text()
     except OSError as e:

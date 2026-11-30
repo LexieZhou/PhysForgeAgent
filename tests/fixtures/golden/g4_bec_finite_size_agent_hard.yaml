@@ -1,0 +1,122 @@
+# Golden challenge G4 (agent_hard): sound but demanding. Finite-size shift of T_c for an ideal
+# Bose gas in an anisotropic harmonic trap, to leading order in N^(-1/3). A solver failure here
+# should be attributed to the Agent: the task is complete and the rubric is right.
+challenge_id: g4_bec_finite_size
+request_id: golden
+anchor_ids: [golden-textbook-trapped-bec]
+problem_types: [modified_result]
+problem_type_rationale: >-
+  The anchor gives T_c at leading semiclassical order; the challenge keeps the first correction to
+  the density of states and asks for the resulting relative shift of T_c.
+task:
+  setup: >-
+    N non-interacting spinless bosons are held in an anisotropic harmonic trap with angular
+    frequencies omega_x, omega_y, omega_z. Let omega_g = (omega_x omega_y omega_z)^(1/3) (geometric
+    mean) and omega_m = (omega_x + omega_y + omega_z)/3 (arithmetic mean). Measure single-particle
+    energies from the ground state and use the smoothed density of states including its first
+    correction, g(epsilon) = epsilon^2/(2 omega_g^3) + 3 omega_m epsilon/(2 omega_g^3). Below the
+    condensation temperature T_c the chemical potential sits at the ground-state energy, mu = 0.
+  conventions:
+    units: hbar = k_B = 1
+    signs: single-particle energies epsilon >= 0, measured from the ground state
+    normalization: >-
+      T_c^(0) = omega_g (N/zeta(3))^(1/3) is the leading-order condensation temperature;
+      Delta T_c = T_c - T_c^(0).
+  challenge_question: >-
+    For omega_x = omega_y = 1, omega_z = 8 and N = 10^4, compute the relative shift
+    Delta T_c / T_c^(0) to leading order in N^(-1/3) (i.e. keep only the term proportional to
+    N^(-1/3)).
+  checkpoints:
+    - item_id: cp1
+      question: >-
+        With the density of states above, find the number of thermally excited particles
+        N_ex(T) at mu = 0 as a function of T, omega_g and omega_m.
+    - item_id: cp2
+      question: For omega_x = omega_y = 1, omega_z = 8 and N = 10^4, compute T_c^(0).
+  answer_templates:
+    - item_id: cp1
+      function_name: answer_cp1
+      signature: "def answer_cp1():"
+      docstring: >-
+        Return N_ex(T) as a SymPy expression in the positive symbols T, omega_g, omega_m
+        (sympy.zeta and sympy.pi are allowed).
+      answer_form: symbolic
+    - item_id: cp2
+      function_name: answer_cp2
+      signature: "def answer_cp2() -> float:"
+      docstring: Return T_c^(0) as a float.
+      answer_form: numeric
+    - item_id: final
+      function_name: answer_final
+      signature: "def answer_final() -> float:"
+      docstring: Return Delta T_c / T_c^(0) at leading order in N^(-1/3) as a float.
+      answer_form: numeric
+rubric:
+  items:
+    - item_id: cp1
+      form: symbolic
+      standard_answer: zeta(3)*T**3/omega_g**3 + 3*zeta(2)*omega_m*T**2/(2*omega_g**3)
+      variables:
+        - {name: T, low: 0.5, high: 5.0, assumptions: [positive]}
+        - {name: omega_g, low: 0.5, high: 2.0, assumptions: [positive]}
+        - {name: omega_m, low: 0.5, high: 3.0, assumptions: [positive]}
+    - item_id: cp2
+      form: numeric
+      standard_answer: 40.524872149220656
+      rtol: 1.0e-6
+    - item_id: final
+      form: numeric
+      standard_answer: -0.05627954327988022
+      rtol: 1.0e-6
+reference:
+  steps:
+    - step_id: s1
+      description: >-
+        N_ex = int g(e)/(exp(e/T) - 1) de = zeta(3) T^3/omega_g^3 + (3 omega_m/(2 omega_g^3))
+        Gamma(2) zeta(2) T^2.
+      citations: [{section: "4", equation_number: "(25)"}]
+    - step_id: s2
+      description: T_c^(0) = omega_g (N/zeta(3))^(1/3) = 2 (10^4/zeta(3))^(1/3) = 40.5249.
+      citations: [{section: "4", equation_number: "(23)"}]
+    - step_id: s3
+      description: >-
+        Set N_ex(T_c) = N with T_c = T_c^(0)(1 + delta) and expand to first order:
+        delta = -zeta(2)/(2 zeta(3)^(2/3)) (omega_m/omega_g) N^(-1/3)
+        = -0.7275 x (10/3)/2 x 10^(-4/3) = -0.05628.
+      citations: [{section: "4", equation_number: "(26)"}]
+  answer_steps: {cp1: s1, cp2: s2, final: s3}
+  answer_code: |
+    import sympy as sp
+    from scipy.special import zeta
+
+    T, omega_g, omega_m = sp.symbols("T omega_g omega_m", positive=True)
+
+
+    def answer_cp1():
+        return sp.zeta(3) * T**3 / omega_g**3 + 3 * sp.zeta(2) * omega_m * T**2 / (2 * omega_g**3)
+
+
+    def answer_cp2() -> float:
+        return 2.0 * (1e4 / zeta(3)) ** (1 / 3)
+
+
+    def answer_final() -> float:
+        wg, wm, n = 2.0, 10.0 / 3.0, 1e4
+        return -zeta(2) / (2 * zeta(3) ** (2 / 3)) * (wm / wg) * n ** (-1 / 3)
+  consistency_check:
+    description: >-
+      Solving N_ex(T_c) = N numerically with this density of states gives a relative shift whose
+      leading N^(-1/3) part matches the closed form (the residual is higher order).
+    paper_target: "Delta T_c / T_c^(0) = -0.7275 (omega_m/omega_g) N^(-1/3)"
+    paper_location: {section: "4", equation_number: "(26)"}
+    code: |
+      from scipy.optimize import brentq
+      from scipy.special import zeta
+
+      wg, wm = 2.0, 10.0 / 3.0
+      for n in (1e8, 1e10):
+          tc0 = wg * (n / zeta(3)) ** (1 / 3)
+          n_ex = lambda t: zeta(3) * (t / wg) ** 3 + 1.5 * zeta(2) * wm * t**2 / wg**3
+          tc = brentq(lambda t: n_ex(t) - n, 0.5 * tc0, 1.5 * tc0)
+          lead = -zeta(2) / (2 * zeta(3) ** (2 / 3)) * (wm / wg) * n ** (-1 / 3)
+          assert abs((tc / tc0 - 1) - lead) < 0.05 * abs(lead), (n, tc / tc0 - 1, lead)

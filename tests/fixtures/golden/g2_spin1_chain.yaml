@@ -1,0 +1,134 @@
+# Golden challenge G2 (method_on_system): transfer-matrix solution of the spin-1 Ising chain.
+# Anchor method: the transfer matrix of the spin-1/2 Ising chain (lambda = 2 cosh K,
+# xi = 1/ln coth K). New system: spins S in {-1, 0, +1}.
+challenge_id: g2_spin1_chain
+request_id: golden
+anchor_ids: [golden-textbook-ising-transfer-matrix]
+problem_types: [method_on_system]
+problem_type_rationale: >-
+  The transfer-matrix method of the spin-1/2 Ising chain is applied to a spin-1 chain, where the
+  spin-spin correlation length is set by the antisymmetric eigenvalue 2 sinh K.
+task:
+  setup: >-
+    Consider a classical spin-1 Ising chain: spins S_i in {-1, 0, +1} on a ring of N sites with
+    energy E = -J sum_i S_i S_{i+1}, J > 0, and no external field, in the thermodynamic limit
+    N -> infinity. Solve it with the transfer-matrix method, as for the spin-1/2 Ising chain.
+  conventions:
+    units: k_B = 1
+    signs: J > 0 (ferromagnetic), E = -J sum_i S_i S_{i+1}
+    normalization: >-
+      Free energy per site f = -T lim_{N->inf} (1/N) ln Z. The correlation length xi is defined by
+      <S_0 S_r> ~ exp(-r/xi) as r -> infinity.
+    other: [K = J/T]
+  challenge_question: For J = 1 and T = 1, compute the correlation length xi.
+  checkpoints:
+    - item_id: cp1
+      question: >-
+        Find the largest eigenvalue lambda_max of the transfer matrix as a function of K = J/T.
+    - item_id: cp2
+      question: Give the free energy per site f as a function of temperature T, for J = 1.
+  answer_templates:
+    - item_id: cp1
+      function_name: answer_cp1
+      signature: "def answer_cp1():"
+      docstring: Return lambda_max as a SymPy expression in the positive symbol K.
+      answer_form: symbolic
+    - item_id: cp2
+      function_name: answer_cp2
+      signature: "def answer_cp2(T: float) -> float:"
+      docstring: Return f(T) for J = 1 (k_B = 1) as a float, for any T > 0.
+      answer_form: function
+    - item_id: final
+      function_name: answer_final
+      signature: "def answer_final() -> float:"
+      docstring: Return xi (in lattice spacings) as a float.
+      answer_form: numeric
+rubric:
+  items:
+    - item_id: cp1
+      form: symbolic
+      standard_answer: (1 + 2*cosh(K) + sqrt((2*cosh(K) - 1)**2 + 8))/2
+      variables:
+        - {name: K, low: 0.1, high: 3.0, assumptions: [positive]}
+    - item_id: cp2
+      form: function
+      function_name: answer_cp2
+      reference_impl: |
+        import math
+
+        def answer_cp2(T: float) -> float:
+            c = math.cosh(1.0 / T)
+            lam = (1 + 2 * c + math.sqrt((2 * c - 1) ** 2 + 8)) / 2
+            return -T * math.log(lam)
+      test_inputs: [{T: 0.5}, {T: 1.0}, {T: 2.0}, {T: 5.0}]
+      expected_outputs: [-1.0281979835108737, -1.3350947841124936, -2.3105232453249878,
+                         -5.537652763694378]
+      rtol: 1.0e-8
+    - item_id: final
+      form: numeric
+      standard_answer: 2.081129755187024
+      rtol: 1.0e-6
+      cross_checked: true
+      cross_check_method: decay of <S_0 S_r> computed from powers of the transfer matrix
+reference:
+  steps:
+    - step_id: s1
+      description: >-
+        T_{s s'} = exp(K s s') for s, s' in {-1, 0, 1}. The antisymmetric vector (1, 0, -1) has
+        eigenvalue 2 sinh K. In the symmetric sector (a, b, a) the matrix [[2 cosh K, 1], [2, 1]]
+        gives lambda_pm = (1 + 2 cosh K +- sqrt((2 cosh K - 1)^2 + 8))/2; lambda_max = lambda_+.
+      citations: [{section: "3", equation_number: "(12)"}]
+    - step_id: s2
+      description: f(T) = -T ln lambda_max(J/T) with J = 1.
+      citations: [{section: "3", equation_number: "(13)"}]
+    - step_id: s3
+      description: >-
+        S = diag(1, 0, -1) maps the symmetric sector to the antisymmetric one, so <S_0 S_r> decays
+        as (2 sinh K / lambda_max)^r and xi = 1/ln(lambda_max/(2 sinh K)). At K = 1, xi = 2.0811.
+      citations: [{section: "3", equation_number: "(15)"}]
+  answer_steps: {cp1: s1, cp2: s2, final: s3}
+  answer_code: |
+    import math
+    import sympy as sp
+
+    K = sp.symbols("K", positive=True)
+
+
+    def answer_cp1():
+        return (1 + 2 * sp.cosh(K) + sp.sqrt((2 * sp.cosh(K) - 1) ** 2 + 8)) / 2
+
+
+    def _lam_max(k: float) -> float:
+        c = math.cosh(k)
+        return (1 + 2 * c + math.sqrt((2 * c - 1) ** 2 + 8)) / 2
+
+
+    def answer_cp2(T: float) -> float:
+        return -T * math.log(_lam_max(1.0 / T))
+
+
+    def answer_final() -> float:
+        return 1.0 / math.log(_lam_max(1.0) / (2 * math.sinh(1.0)))
+  consistency_check:
+    description: >-
+      The same numerical transfer-matrix routine applied to the anchor's spin-1/2 chain gives
+      xi = 1/ln coth K; for spin 1 it agrees with the closed form.
+    paper_target: "xi = 1/ln(coth K) for the spin-1/2 chain"
+    paper_location: {section: "3", equation_number: "(15)"}
+    code: |
+      import numpy as np
+
+      def xi_numeric(spins, K, r=30):
+          s = np.array(spins, dtype=float)
+          T = np.exp(K * np.outer(s, s))
+          w, V = np.linalg.eigh(T)
+          v0 = V[:, np.argmax(w)]
+          S = np.diag(s)
+          corr = lambda n: v0 @ S @ np.linalg.matrix_power(T / w.max(), n) @ S @ v0
+          return 1 / np.log(corr(r) / corr(r + 1))
+
+      K = 1.0
+      assert abs(xi_numeric([1, -1], K) - 1 / np.log(1 / np.tanh(K))) < 1e-6
+      c = np.cosh(K)
+      lam = (1 + 2 * c + np.sqrt((2 * c - 1) ** 2 + 8)) / 2
+      assert abs(xi_numeric([1, 0, -1], K) - 1 / np.log(lam / (2 * np.sinh(K)))) < 1e-6

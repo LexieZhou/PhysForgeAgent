@@ -1,0 +1,126 @@
+# Golden challenge G3 (omitted_steps): Bose-Einstein condensation in a harmonic trap.
+# Anchor: the textbook result T_c = omega (N/zeta(3))^(1/3) stated without derivation.
+challenge_id: g3_trapped_bec
+request_id: golden
+anchor_ids: [golden-textbook-trapped-bec]
+problem_types: [omitted_steps]
+problem_type_rationale: >-
+  The anchor states T_c for a harmonically trapped ideal Bose gas; the challenge asks for the
+  omitted intermediate steps (density of states, thermal population) and the resulting numbers.
+task:
+  setup: >-
+    N non-interacting spinless bosons are held in an isotropic three-dimensional harmonic trap of
+    angular frequency omega, with N >> 1. Treat the gas in the semiclassical approximation: the
+    discrete single-particle spectrum is replaced by a smooth density of states, and
+    single-particle energies are measured from the ground state (the zero-point energy is
+    dropped). Below the condensation temperature T_c the chemical potential sits at the
+    ground-state energy, mu = 0.
+  conventions:
+    units: hbar = k_B = 1
+    signs: single-particle energies epsilon >= 0, measured from the ground state
+    normalization: >-
+      g(epsilon) d(epsilon) is the number of single-particle states with energy between epsilon
+      and epsilon + d(epsilon) (spinless, leading semiclassical order).
+  challenge_question: >-
+    For N = 10^6, give T_c in units of omega, and the condensate fraction N_0/N at T = T_c/2.
+  checkpoints:
+    - item_id: cp1
+      question: Find the density of states g(epsilon).
+    - item_id: cp2
+      question: >-
+        Find the number of thermally excited (non-condensed) particles N_ex(T) at mu = 0, as a
+        function of T and omega.
+  answer_templates:
+    - item_id: cp1
+      function_name: answer_cp1
+      signature: "def answer_cp1():"
+      docstring: Return g(epsilon) as a SymPy expression in the positive symbols epsilon, omega.
+      answer_form: symbolic
+    - item_id: cp2
+      function_name: answer_cp2
+      signature: "def answer_cp2():"
+      docstring: >-
+        Return N_ex(T) as a SymPy expression in the positive symbols T, omega (special functions
+        such as sympy.zeta are allowed).
+      answer_form: symbolic
+    - item_id: final
+      function_name: answer_final
+      signature: "def answer_final() -> list:"
+      docstring: Return [T_c/omega for N = 10^6, N_0/N at T = T_c/2] as a list of two floats.
+      answer_form: set
+rubric:
+  items:
+    - item_id: cp1
+      form: symbolic
+      standard_answer: epsilon**2/(2*omega**3)
+      variables:
+        - {name: epsilon, low: 0.1, high: 5.0, assumptions: [positive]}
+        - {name: omega, low: 0.5, high: 2.0, assumptions: [positive]}
+    - item_id: cp2
+      form: symbolic
+      standard_answer: zeta(3)*T**3/omega**3
+      variables:
+        - {name: T, low: 0.5, high: 5.0, assumptions: [positive]}
+        - {name: omega, low: 0.5, high: 2.0, assumptions: [positive]}
+    - item_id: final
+      form: set
+      ordered: true
+      elements:
+        - {form: numeric, standard_answer: 94.04989702570403, rtol: 1.0e-6}
+        - {form: numeric, standard_answer: 0.875, rtol: 1.0e-6}
+reference:
+  steps:
+    - step_id: s1
+      description: >-
+        The number of states with nx + ny + nz <= epsilon/omega is ~ (epsilon/omega)^3/6, so
+        g(epsilon) = epsilon^2/(2 omega^3).
+      citations: [{section: "4", equation_number: "(21)"}]
+    - step_id: s2
+      description: >-
+        N_ex = int_0^inf g(e)/(exp(e/T) - 1) de = (T^3/(2 omega^3)) Gamma(3) zeta(3)
+        = zeta(3) T^3/omega^3.
+      citations: [{section: "4", equation_number: "(22)"}]
+    - step_id: s3
+      description: >-
+        N_ex(T_c) = N gives T_c = omega (N/zeta(3))^(1/3) = 94.0499 omega for N = 10^6; below T_c,
+        N_0/N = 1 - (T/T_c)^3 = 7/8 at T = T_c/2.
+      citations: [{section: "4", equation_number: "(23)"}]
+  answer_steps: {cp1: s1, cp2: s2, final: s3}
+  answer_code: |
+    import sympy as sp
+    from scipy.special import zeta
+
+    epsilon, omega, T = sp.symbols("epsilon omega T", positive=True)
+
+
+    def answer_cp1():
+        return epsilon**2 / (2 * omega**3)
+
+
+    def answer_cp2():
+        return sp.zeta(3) * T**3 / omega**3
+
+
+    def answer_final() -> list:
+        tc = (1e6 / zeta(3)) ** (1 / 3)
+        return [tc, 1 - 0.5**3]
+  consistency_check:
+    description: >-
+      The smooth-density-of-states integral reproduces the anchor's T_c, and for large N the
+      exact discrete Bose sum approaches it.
+    paper_target: "T_c = omega (N/zeta(3))^(1/3)"
+    paper_location: {section: "4", equation_number: "(23)"}
+    code: |
+      import numpy as np
+      from scipy.integrate import quad
+      from scipy.optimize import brentq
+      from scipy.special import zeta
+
+      n_ex = quad(lambda e: e**2 / 2 / np.expm1(e), 0, np.inf)[0]  # T = omega = 1
+      assert abs(n_ex - zeta(3)) < 1e-8
+      N = 1e6
+      tc0 = (N / zeta(3)) ** (1 / 3)
+      n = np.arange(1, 3000)
+      deg = (n + 1) * (n + 2) / 2
+      tc = brentq(lambda t: np.sum(deg / np.expm1(n / t)) - N, 0.5 * tc0, 1.5 * tc0)
+      assert abs(tc / tc0 - 1) < 0.02, tc / tc0

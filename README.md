@@ -31,6 +31,18 @@ Pick one with `--config configs/dev.yaml` or `PHYSFORGE_CONFIG=configs/dev.yaml`
 PHYSFORGE_CONFIG=configs/dev.yaml uv run pytest -m live tests/llm -s
 ```
 
+## Rendering a challenge
+
+`physforge solve` runs the solver on one challenge (S3: Run A on the whole problem, Run B step by step
+with the correct value of each step carried over) and grades both runs (S4):
+
+```bash
+uv run physforge solve tests/fixtures/golden/g2_spin1_chain.yaml -c configs/dev.yaml
+```
+
+Artifacts go to `runs/solve-<time>-<challenge_id>/` (solver view, both trajectories, scores, LLM call
+log, cost). Hand-written golden challenges with known answers live in `tests/fixtures/golden/`.
+
 ## Sandboxes
 
 All solver code, reference code and grading harness runs happen in a sandbox with **no network**.

@@ -91,3 +91,18 @@ def test_view_is_frozen() -> None:
     view = make_challenge().solver_view()
     with pytest.raises(ValidationError):
         view.setup = "changed"  # type: ignore[misc]
+
+
+def test_solver_backends_receive_only_the_view() -> None:
+    """Solver entry points take a SolverView (and a value-only oracle), never hidden types."""
+    from physforge.solvers import NativeSolver
+    from physforge.solvers.base import SolverBackend
+
+    for cls in (SolverBackend, NativeSolver):
+        for method in ("run_whole", "run_checkpoints"):
+            hints = typing.get_type_hints(getattr(cls, method))
+            assert hints.pop("view") is SolverView
+            reachable: set[type] = set()
+            for annotation in hints.values():
+                _model_types(annotation, reachable)
+            assert not reachable & FORBIDDEN_TYPES, (cls, method, reachable)

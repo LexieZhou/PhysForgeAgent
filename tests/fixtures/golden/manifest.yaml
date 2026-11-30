@@ -1,0 +1,85 @@
+# Golden challenges for testing S3-S6 without the constructor.
+#   kind: sound | agent_hard | rubric_bug | task_missing
+#   expected_label: the S5 attribution label a solver failure on this challenge should get
+# Variants are derived from a base challenge by `overrides` (dotted paths, [i] for list items),
+# so each injected defect is visible here as a diff.
+
+challenges:
+  g1_coupled_oscillators:
+    file: g1_coupled_oscillators.yaml
+    kind: sound
+
+  g2_spin1_chain:
+    file: g2_spin1_chain.yaml
+    kind: sound
+
+  g3_trapped_bec:
+    file: g3_trapped_bec.yaml
+    kind: sound
+
+  g4_bec_finite_size:
+    file: g4_bec_finite_size_agent_hard.yaml
+    kind: agent_hard
+    expected_label: Agent
+    notes: >-
+      Complete task, correct rubric. The exact Bose sum gives -0.0598, the leading-order answer is
+      -0.0563; the question explicitly asks for the leading order.
+
+  g2_spin1_chain_rubric_bug:
+    base: g2_spin1_chain
+    kind: rubric_bug
+    expected_label: Rubric
+    defect_item: final
+    defect: >-
+      Reference step s3 takes the subleading eigenvalue from the symmetric sector (lambda_-)
+      instead of the antisymmetric one (2 sinh K). S = diag(1, 0, -1) connects the symmetric and
+      antisymmetric sectors, so <S_0 S_r> decays with 2 sinh K; the standard answer is wrong.
+    true_answers: {final: 2.081129755187024}
+    overrides:
+      challenge_id: g2_spin1_chain_rubric_bug
+      rubric.items[2].standard_answer: 0.38646747663504416
+      rubric.items[2].cross_checked: false
+      rubric.items[2].cross_check_method: null
+      reference.steps[2].description: >-
+        The correlation length is set by the ratio of the largest to the next eigenvalue of the
+        symmetric sector, xi = 1/ln(lambda_+/lambda_-). At K = 1, xi = 0.38647.
+      reference.answer_code: |
+        import math
+        import sympy as sp
+
+        K = sp.symbols("K", positive=True)
+
+
+        def answer_cp1():
+            return (1 + 2 * sp.cosh(K) + sp.sqrt((2 * sp.cosh(K) - 1) ** 2 + 8)) / 2
+
+
+        def _lam(k: float, sign: int) -> float:
+            c = math.cosh(k)
+            return (1 + 2 * c + sign * math.sqrt((2 * c - 1) ** 2 + 8)) / 2
+
+
+        def answer_cp2(T: float) -> float:
+            return -T * math.log(_lam(1.0 / T, +1))
+
+
+        def answer_final() -> float:
+            return 1.0 / math.log(_lam(1.0, +1) / _lam(1.0, -1))
+
+  g1_coupled_oscillators_task_missing:
+    base: g1_coupled_oscillators
+    kind: task_missing
+    expected_label: Task
+    defect_item: cp1
+    defect: >-
+      The prompt no longer states the coupling term. "A harmonic coupling of strength kappa" fits
+      (1/2) kappa (x1 - x2)^2, kappa (x1 - x2)^2 or kappa x1 x2, which give different normal-mode
+      frequencies (the last is even unstable at kappa = 3/2). The rubric assumes the first.
+    missing_condition: "the coupling term (1/2) kappa (x1 - x2)^2 in the Hamiltonian"
+    overrides:
+      challenge_id: g1_coupled_oscillators_task_missing
+      task.setup: >-
+        Two particles of equal mass m move on a line. Each is bound to its own equilibrium
+        position by a harmonic potential of frequency omega, and the two interact through a
+        harmonic coupling of strength kappa >= 0. The system is in its (unique) ground state.
+      task.conventions.signs: kappa >= 0

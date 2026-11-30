@@ -1,0 +1,133 @@
+# Golden challenge G1 (modified_result): ground-state entanglement of two coupled oscillators.
+# Anchor result: the uncoupled oscillators (kappa = 0) are in a product state, purity 1.
+# Modified: a finite coupling; the reduced state of one particle becomes mixed.
+challenge_id: g1_coupled_oscillators
+request_id: golden
+anchor_ids: [golden-textbook-coupled-oscillators]
+problem_types: [modified_result]
+problem_type_rationale: >-
+  The textbook result is the product ground state of two uncoupled oscillators; the challenge
+  turns on a coupling and asks for the purity of the reduced state.
+task:
+  setup: >-
+    Two particles of equal mass m move on a line. Each is bound to its own equilibrium position
+    by a harmonic potential of frequency omega, and the two are coupled by a spring. The
+    Hamiltonian is
+    H = p1^2/(2m) + p2^2/(2m) + (1/2) m omega^2 (x1^2 + x2^2) + (1/2) kappa (x1 - x2)^2,
+    with kappa >= 0. The system is in its (unique) ground state.
+  conventions:
+    units: hbar = 1
+    signs: kappa >= 0 (the coupling spring pulls the particles together)
+    normalization: >-
+      States are normalized to 1. rho_1 is the reduced density matrix of particle 1, obtained
+      by tracing out particle 2; its purity is Tr(rho_1^2).
+  challenge_question: >-
+    For m = 1, omega = 1 and kappa = 3/2, compute the purity Tr(rho_1^2) of the reduced density
+    matrix of particle 1 in the ground state.
+  checkpoints:
+    - item_id: cp1
+      question: >-
+        Find the angular frequency omega_r of the relative normal mode (x1 - x2)/sqrt(2) as a
+        function of m, omega and kappa.
+    - item_id: cp2
+      question: Find the ground-state energy E_0 as a function of m, omega and kappa.
+  answer_templates:
+    - item_id: cp1
+      function_name: answer_cp1
+      signature: "def answer_cp1():"
+      docstring: >-
+        Return omega_r as a SymPy expression in the positive symbols m, omega, kappa.
+      answer_form: symbolic
+    - item_id: cp2
+      function_name: answer_cp2
+      signature: "def answer_cp2():"
+      docstring: >-
+        Return E_0 as a SymPy expression in the positive symbols m, omega, kappa (hbar = 1).
+      answer_form: symbolic
+    - item_id: final
+      function_name: answer_final
+      signature: "def answer_final() -> float:"
+      docstring: Return the purity Tr(rho_1^2) as a float.
+      answer_form: numeric
+rubric:
+  items:
+    - item_id: cp1
+      form: symbolic
+      standard_answer: sqrt(omega**2 + 2*kappa/m)
+      variables:
+        - {name: m, low: 0.5, high: 2.0, assumptions: [positive]}
+        - {name: omega, low: 0.5, high: 2.0, assumptions: [positive]}
+        - {name: kappa, low: 0.1, high: 3.0, assumptions: [positive]}
+    - item_id: cp2
+      form: symbolic
+      standard_answer: (omega + sqrt(omega**2 + 2*kappa/m))/2
+      variables:
+        - {name: m, low: 0.5, high: 2.0, assumptions: [positive]}
+        - {name: omega, low: 0.5, high: 2.0, assumptions: [positive]}
+        - {name: kappa, low: 0.1, high: 3.0, assumptions: [positive]}
+    - item_id: final
+      form: numeric
+      standard_answer: 0.9428090415820635
+      rtol: 1.0e-6
+      cross_checked: true
+      cross_check_method: direct numerical partial trace of the ground-state wavefunction on a grid
+reference:
+  steps:
+    - step_id: s1
+      description: >-
+        Normal modes u = (x1 + x2)/sqrt(2) and v = (x1 - x2)/sqrt(2) decouple H. The centre-of-mass
+        mode has frequency omega; the relative mode feels m omega^2 + 2 kappa, so
+        omega_r = sqrt(omega^2 + 2 kappa/m).
+      citations: [{section: "2", equation_number: "(4)"}]
+    - step_id: s2
+      description: E_0 = (omega + omega_r)/2 with hbar = 1.
+      citations: [{section: "2", equation_number: "(5)"}]
+    - step_id: s3
+      description: >-
+        The ground state is Gaussian. For particle 1, <x1^2> = (1/(4m))(1/omega + 1/omega_r),
+        <p1^2> = (m/4)(omega + omega_r), <x1 p1 + p1 x1> = 0, so
+        Tr(rho_1^2) = 1/(2 sqrt(<x1^2><p1^2>)) = 2 sqrt(omega omega_r)/(omega + omega_r).
+        With m = omega = 1, kappa = 3/2: omega_r = 2 and the purity is 2 sqrt(2)/3.
+      citations: [{section: "3", equation_number: "(9)"}]
+  answer_steps: {cp1: s1, cp2: s2, final: s3}
+  answer_code: |
+    import math
+    import sympy as sp
+
+    m, omega, kappa = sp.symbols("m omega kappa", positive=True)
+
+
+    def answer_cp1():
+        return sp.sqrt(omega**2 + 2 * kappa / m)
+
+
+    def answer_cp2():
+        return (omega + sp.sqrt(omega**2 + 2 * kappa / m)) / 2
+
+
+    def answer_final() -> float:
+        w_cm, w_rel = 1.0, math.sqrt(1.0 + 2 * 1.5 / 1.0)
+        return 2 * math.sqrt(w_cm * w_rel) / (w_cm + w_rel)
+  consistency_check:
+    description: >-
+      Partial trace of the ground-state wavefunction on a grid reproduces the closed form, and the
+      anchor result (purity 1 for uncoupled oscillators, kappa = 0) is recovered.
+    paper_target: "Tr(rho_1^2) = 1 at kappa = 0"
+    paper_location: {section: "3", equation_number: "(9)"}
+    code: |
+      import numpy as np
+
+      def purity(omega, kappa, m=1.0):
+          w_cm, w_rel = omega, np.sqrt(omega**2 + 2 * kappa / m)
+          x = np.linspace(-8, 8, 401)
+          dx = x[1] - x[0]
+          x1, x2 = np.meshgrid(x, x, indexing="ij")
+          u, v = (x1 + x2) / np.sqrt(2), (x1 - x2) / np.sqrt(2)
+          psi = np.exp(-m * (w_cm * u**2 + w_rel * v**2) / 2)
+          psi /= np.sqrt((psi**2).sum() * dx * dx)
+          rho = psi @ psi.T * dx
+          return (rho * rho.T).sum() * dx * dx, 2 * np.sqrt(w_cm * w_rel) / (w_cm + w_rel)
+
+      grid, closed = purity(1.0, 1.5)
+      assert abs(grid - closed) < 1e-8, (grid, closed)
+      assert abs(purity(1.0, 0.0)[0] - 1.0) < 1e-8

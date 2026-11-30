@@ -161,23 +161,24 @@ Completion notes:
 
 Run the first half of Module 2 end to end on hand-written challenges, without the constructor.
 
-- [ ] `tests/fixtures/golden/`: 3 hand-written small challenges (one per problem type, based on classic papers/textbook results with well-established answers — e.g. a coupled quantum harmonic oscillator with a changed parameter, the Ising transfer-matrix method applied to a specific lattice, an intermediate step of a known derivation), each with a full `Challenge` JSON + reference-solution code, plus 3 **deliberately broken variants**:
+- [x] *(as YAML + `manifest.yaml`; variants derived by overrides)* `tests/fixtures/golden/`: 3 hand-written small challenges (one per problem type, based on classic papers/textbook results with well-established answers — e.g. a coupled quantum harmonic oscillator with a changed parameter, the Ising transfer-matrix method applied to a specific lattice, an intermediate step of a known derivation), each with a full `Challenge` JSON + reference-solution code, plus 3 **deliberately broken variants**:
   - `*_rubric_bug`: a wrong step in the reference solution → wrong standard answer
   - `*_task_missing`: the prompt omits a required condition (e.g. a normalization convention)
   - `*_agent_hard`: the challenge is fine but hard (Agent label expected)
-- [ ] `solvers/base.py`: `SolverBackend` protocol: `run_whole(view) -> Trajectory`, `run_checkpoints(view, oracle: Callable[[item_id], value]) -> Trajectory`
-- [ ] `solvers/native.py`: uses the hand-written loop; the only tools are `code_exec` (network-free sandbox) and `finish(code)`; prompt templates `prompts/solver_whole.md`, `prompts/solver_checkpoint.md`
-- [ ] `stages/s3_render.py`:
+- [x] `solvers/base.py`: `SolverBackend` protocol: `run_whole(view) -> Trajectory`, `run_checkpoints(view, oracle: Callable[[item_id], value]) -> Trajectory`
+- [x] `solvers/native.py`: uses the hand-written loop; the only tools are `code_exec` (network-free sandbox) and `finish(code)`; prompt templates `prompts/solver_whole.md`, `prompts/solver_checkpoint.md`
+- [x] `stages/s3_render.py`:
   - Run A: setup + challenge question → the final answer function
   - Run B: in one conversation, cp1..cpN → final; after each answer, the harness appends "the correct answer to this item is X" (value only)
   - Write `solver_view.json` (audit of exactly what the solver saw) and both trajectories
-- [ ] `stages/s4_score.py`: Run A grades only `final`; Run B grades every item; merge into "satisfied at least once" per item; compute difficulty (solved / hard / unsolved); output the list of unsatisfied items
+- [x] `stages/s4_score.py`: Run A grades only `final`; Run B grades every item; merge into "satisfied at least once" per item; compute difficulty (solved / hard / unsolved); output the list of unsatisfied items
 
 **Acceptance**:
 - Unit tests (mock solver): every branch of the difficulty logic; oracle injection contains values only
 - Live: run the real solver on the 3 sound golden challenges, producing trajectories + scores at < $3 per challenge; `solver_view.json` contains no rubric/reference content
 
 Completion notes:
+- 2026-11-30: Done. Live acceptance on `configs/dev.yaml` (DeepSeek Flash solver, Docker sandbox): all 3 sound golden challenges rendered and scored, every item passed in both runs (difficulty `solved`), cost $0.009–$0.048 per challenge; `solver_view.json` holds only the task prompt. Golden set: G1 coupled oscillators (modified_result; symbolic, symbolic, numeric), G2 spin-1 Ising chain (method_on_system; symbolic, function, numeric), G3 trapped BEC (omitted_steps; symbolic, symbolic, set), each physics-checked numerically (closed forms vs. grid / transfer-matrix powers / exact Bose sums) and validated in tests (reference passes rubric, consistency check passes, `expected_outputs` reproduce). Deviations: fixtures are YAML with a manifest (expected label, defect item, notes); `*_agent_hard` is its own sound-but-demanding challenge (G4, BEC finite-size T_c shift — exact sum -0.0598 vs. the requested leading order -0.0563), and the broken variants are derived by overrides: `g2_spin1_chain_rubric_bug` (reference uses lambda_- instead of 2 sinh K; true answer fails its rubric) and `g1_coupled_oscillators_task_missing` (coupling term removed from the prompt; rubric unchanged). Solver: `finish` is checked on the host with `ast` only (function name + parameters, never executed); Run A gets setup + challenge question only (no checkpoints); Run B gives each item up to `solver_max_turns`, continues after a missed item, and the oracle shows numbers / the expression / for function items the reference values at the test inputs / for sets the list. Prompts: `solver_system.md`, `solver_whole.md`, `solver_checkpoint.md` (+ `_problem.md`, `_answer.md` includes) via `physforge.prompts.render` (StrictUndefined). Added `pipeline/artifacts.py` (atomic writes, run/round paths, trajectory JSONL = meta line + one line per message, JSON/YAML challenge loading) and `physforge solve` (S3+S4 on one challenge; refuses the local backend because solver code is untrusted). Note: the sound golden set does not exercise `hard`/`unsolved` live (DeepSeek Flash solved all three); those branches are covered by unit tests, and G4 + the broken variants are for Phase 5. 312 tests pass; ruff + mypy clean.
 
 ---
 
