@@ -1,0 +1,13 @@
+# Subfield -> arXiv category mapping. Add new subfields here.
+
+subfields:
+  quant-ph:
+    arxiv_categories: [quant-ph]
+    description: >-
+      Quantum information and quantum optics: open quantum systems, quantum channels and
+      noise models, entanglement measures, cavity/circuit QED, quantum metrology.
+  stat-mech:
+    arxiv_categories: [cond-mat.stat-mech]
+    description: >-
+      Statistical physics: exactly solvable lattice models, transfer matrices, phase
+      transitions and critical exponents, stochastic processes, non-equilibrium steady states.

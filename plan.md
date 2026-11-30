@@ -33,9 +33,9 @@
 
 ## Phase 0 — Project scaffold
 
-- [ ] Install `uv`; `uv init` with Python 3.12 and a `src/physforge/` layout
-- [ ] Dependencies: `pydantic>=2`, `typer`, `jinja2`, `pyyaml`, `sympy`, `numpy`, `scipy`, `mpmath`, `litellm`, `e2b-code-interpreter`, `docker`, `arxiv`, `httpx`, `rich`, `structlog`; dev: `pytest`, `pytest-asyncio`, `ruff`, `mypy`
-- [ ] Directory skeleton:
+- [x] Install `uv`; `uv init` with Python 3.12 and a `src/physforge/` layout
+- [x] Dependencies: `pydantic>=2`, `typer`, `jinja2`, `pyyaml`, `sympy`, `numpy`, `scipy`, `mpmath`, `litellm`, `e2b-code-interpreter`, `docker`, `arxiv`, `httpx`, `rich`, `structlog`; dev: `pytest`, `pytest-asyncio`, `ruff`, `mypy`
+- [x] Directory skeleton:
   ```
   src/physforge/
     config.py  cli.py
@@ -45,15 +45,16 @@
   tests/  tests/fixtures/golden/
   docs/
   ```
-- [ ] `configs/default.yaml`: roles (constructor / solver / attributor / strong_solver: provider, model, effort, max_tokens), budget (`max_usd_per_challenge: 20`), sandbox (backend, template, timeout, memory), pipeline (`max_rounds: 3`, `max_reissue: 1`, `max_schema_retries: 3`, 2–4 checkpoints), paths
-- [ ] `configs/subfields.yaml`: `quant-ph → [quant-ph]`, `stat-mech → [cond-mat.stat-mech]` (add more here later)
-- [ ] `config.py`: load + validate (**fail if solver.model == constructor.model**)
-- [ ] `.env.example` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `E2B_API_KEY`), `.gitignore` (`.env`, `runs/`, `pools/`, `data/`)
-- [ ] ruff + mypy + pytest config; `physforge --help` runs
+- [x] `configs/default.yaml`: roles (constructor / solver / attributor / strong_solver: provider, model, effort, max_tokens), budget (`max_usd_per_challenge: 20`), sandbox (backend, template, timeout, memory), pipeline (`max_rounds: 3`, `max_reissue: 1`, `max_schema_retries: 3`, 2–4 checkpoints), paths
+- [x] `configs/subfields.yaml`: `quant-ph → [quant-ph]`, `stat-mech → [cond-mat.stat-mech]` (add more here later)
+- [x] `config.py`: load + validate (**fail if solver.model == constructor.model**)
+- [x] `.env.example` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `E2B_API_KEY`), `.gitignore` (`.env`, `runs/`, `pools/`, `data/`)
+- [x] ruff + mypy + pytest config; `physforge --help` runs
 
 **Acceptance**: `uv run pytest` passes (including config validation tests); `uv run physforge --help` works; `ruff`/`mypy` report no errors.
 
 Completion notes:
+- 2026-11-28: Done. uv 0.13.10, Python 3.12, deps locked in `uv.lock`. `config.py` also rejects strong_solver == constructor model, Claude sampling params (temperature/top_p/top_k), disabled thinking, and unknown keys (`extra=forbid`). Default solver/strong_solver are `openai/gpt-5.5` placeholders (strong_solver at effort xhigh) — replace with the models you want. CLI stubs for later-phase commands exit 1 with the phase number. 20 tests pass; ruff + mypy --strict clean.
 
 ---
 
@@ -62,27 +63,27 @@ Completion notes:
 Pin down "what a challenge is" and "how answers are judged" first; every later stage depends on it.
 
 ### 1.1 Schemas (`physforge/schemas/`)
-- [ ] `request.py`: `SynthesisRequest` (request_id, subfield, arxiv_categories, instruction, tools, parent_request_id, reissue_count)
-- [ ] `anchor.py`: `Anchor` (arxiv_id + version, title, authors, categories, abstract, source_type `latex|pdf`, source_sha256, `PaperIndex`), `PaperIndex` (section tree; equations: label / number / latex / containing section), `AnchorCheck` (6 checks × pass/fail + reason)
-- [ ] `challenge.py`:
+- [x] `request.py`: `SynthesisRequest` (request_id, subfield, arxiv_categories, instruction, tools, parent_request_id, reissue_count)
+- [x] `anchor.py`: `Anchor` (arxiv_id + version, title, authors, categories, abstract, source_type `latex|pdf`, source_sha256, `PaperIndex`), `PaperIndex` (section tree; equations: label / number / latex / containing section), `AnchorCheck` (6 checks × pass/fail + reason)
+- [x] `challenge.py`:
   - `ProblemType` = `modified_result | method_on_system | omitted_steps` (combinable, list)
   - `TaskPrompt`: setup, conventions (units / signs / normalization), challenge_question, checkpoints (2–4), answer_templates (one Python function signature + docstring + return form per graded item)
   - `RubricItem`: item_id (`cp1..cpN`, `final`), answer_form (`numeric|symbolic|function|set`), standard_answer, grading params (discriminated union by form), `cross_checked`, `cross_check_method`
   - `ReferenceSolution`: steps (id, text, latex, optional code, citations[section, eq_label, eq_number], assumptions), item → step mapping, `PaperConsistencyCheck` (executable code + target value/expression from the paper + its location)
   - `Challenge`: id, request_id, anchor_ids, problem_types, task, rubric, reference, round
   - `SolverView`: **constructible only from a `TaskPrompt`** (`SolverView.from_task(task)`)
-- [ ] `run.py`: `Trajectory` (messages, tool calls, stdout/stderr, final submitted code, tokens/cost), `ItemScore` (item_id, run `A|B`, passed, detail), `ScoreReport`
-- [ ] `attribution.py`: `Attribution` (item_id, labels ⊆ {Agent, Rubric, Task} non-empty, primary_cause, evidence[source ∈ {solver_trajectory, reference_solution, task_prompt, paper}, locator, quote_or_value, supports], justification, tie_break_applied, corrective_action, root_cause_item_id, probe_result?), `AttributionReport` (including the merged defect list)
-- [ ] `final.py`: `FinalRecord` (challenge, quality, difficulty, rounds_used, rescued_by_strong_solver, cost_usd, lineage info)
-- [ ] Field validators on each model: e.g. corrective_action consistent with labels; `defect_item_ids` is exactly the set of items labeled Rubric or Task
+- [x] `run.py`: `Trajectory` (messages, tool calls, stdout/stderr, final submitted code, tokens/cost), `ItemScore` (item_id, run `A|B`, passed, detail), `ScoreReport`
+- [x] `attribution.py`: `Attribution` (item_id, labels ⊆ {Agent, Rubric, Task} non-empty, primary_cause, evidence[source ∈ {solver_trajectory, reference_solution, task_prompt, paper}, locator, quote_or_value, supports], justification, tie_break_applied, corrective_action, root_cause_item_id, probe_result?), `AttributionReport` (including the merged defect list)
+- [x] `final.py`: `FinalRecord` (challenge, quality, difficulty, rounds_used, rescued_by_strong_solver, cost_usd, lineage info)
+- [x] Field validators on each model: e.g. corrective_action consistent with labels; `defect_item_ids` is exactly the set of items labeled Rubric or Task
 
 ### 1.2 Grading engine (`physforge/grading/`)
-- [ ] `numeric.py`: rtol/atol; complex numbers; NaN/inf handling
-- [ ] `symbolic.py`: parse (string or `srepr`) → `simplify(a-b)==0` → on failure, numeric comparison at random parameter points (variable ranges, number of points, tolerance from the rubric; fixed random seed); handle assumptions (positive/real)
-- [ ] `function.py`: compare the solver function against the reference implementation on the given test inputs (including edge cases)
-- [ ] `set_.py`: element-by-element comparison, each element with its own form/params; passes only if all match; optional order-insensitivity
-- [ ] `dispatcher.py`: `grade(item: RubricItem, submitted_value) -> ItemScore`
-- [ ] In this Phase the grader receives **already-evaluated values**; "execute solver code in the sandbox to obtain values" is wired up in Phase 2
+- [x] `numeric.py`: rtol/atol; complex numbers; NaN/inf handling
+- [x] `symbolic.py`: parse (string or `srepr`) → `simplify(a-b)==0` → on failure, numeric comparison at random parameter points (variable ranges, number of points, tolerance from the rubric; fixed random seed); handle assumptions (positive/real)
+- [x] `function.py`: compare the solver function against the reference implementation on the given test inputs (including edge cases)
+- [x] `set_.py`: element-by-element comparison, each element with its own form/params; passes only if all match; optional order-insensitivity
+- [x] `dispatcher.py`: `grade(item: RubricItem, submitted_value) -> ItemScore`
+- [x] In this Phase the grader receives **already-evaluated values**; "execute solver code in the sandbox to obtain values" is wired up in Phase 2
 
 **Acceptance**:
 - At least 10 unit tests per form (correct, wrong, edge cases, tolerance boundary, equivalent symbolic forms such as `sin²+cos²` vs `1`, cases where symbolic equality fails but numeric agreement holds)
@@ -90,6 +91,7 @@ Pin down "what a challenge is" and "how answers are judged" first; every later s
 - Schema round-trip (model → JSON → model) tests
 
 Completion notes:
+- 2026-11-28: Done. 174 tests pass; ruff + mypy --strict clean. Decisions: `SolverView` construction is guarded by a pydantic validation context, so only `from_task` can build it. `ScoreReport.difficulty()` implements the solved/hard/unsolved rule here (Phase 4 just calls it). `Attribution` enforces evidence for every label and derives the required `corrective_action` from the labels. `AttributionReport.defect_roots` merges shared causes, with no chains allowed. Function-form grading compares precomputed `expected_outputs` (filled by S2) with sandbox-produced outputs. Unordered sets use bipartite matching (scipy `linear_sum_assignment`). Symbolic parsing of untrusted text is hardened: no dunders or keywords, empty builtins, filtered SymPy namespace, **no string literals** (srepr `Symbol('x')`/`Float('..')` are rewritten first), and no undefined functions. A test found that a runtime-built string passed to a SymPy function reaches `sympify` with builtins enabled.
 
 ---
 
@@ -101,6 +103,7 @@ Completion notes:
 - [ ] `sandbox/e2b.py`: `E2BSandbox` (custom template, build files `sandbox/image/e2b.Dockerfile` + `e2b.toml`); confirm how E2B disables networking (template/sandbox network config); if networking cannot be fully disabled, give the solver no network tools and document this in the README
 - [ ] `grading/executor.py`: put the solver's submitted code + a harness into the sandbox, call the answer functions, serialize results to JSON (numbers, `sympy.srepr` strings; for the function form, evaluate on the test inputs inside the sandbox), then pass them to `dispatcher.grade` on the host
 - [ ] The same executor runs the **reference-solution code** and the `PaperConsistencyCheck`
+- [ ] Defense in depth for symbolic answers: parse submitted expressions inside the sandbox too and return a normalized `srepr`, so host-side parsing only ever sees sandbox-normalized text
 
 **Acceptance**:
 - Both backends pass the same contract test suite (parametrized): execution, timeout, exceptions, `urllib` requests fail when `network=False`

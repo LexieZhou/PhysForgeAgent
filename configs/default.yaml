@@ -1,0 +1,58 @@
+# PhysForge default configuration.
+# Role -> model mapping lives ONLY here. Model strings are LiteLLM model names.
+# Rule enforced at load time: solver and strong_solver must use a different model than constructor.
+
+roles:
+  constructor:
+    model: anthropic/claude-opus-5-5
+    effort: high          # Opus 5.5 defaults to medium; set explicitly
+    max_tokens: 64000
+  attributor:
+    model: anthropic/claude-opus-5-5
+    effort: high
+    max_tokens: 32000
+  solver:
+    # Must differ from constructor. Replace with the solver model you want to probe.
+    model: openai/gpt-5.5
+    effort: medium
+    max_tokens: 32000
+  strong_solver:
+    # Used once to re-run failed items of "unverified" challenges.
+    # Replace with your strongest available non-constructor model.
+    model: openai/gpt-5.5
+    effort: xhigh
+    max_tokens: 64000
+
+budget:
+  max_usd_per_challenge: 20.0
+  # Per-model price overrides (USD per million tokens), used when LiteLLM's cost map
+  # is missing or stale for a model.
+  price_overrides:
+    anthropic/claude-opus-5-5:
+      input_per_mtok: 4.0
+      output_per_mtok: 20.0
+      cache_read_per_mtok: 0.2
+
+sandbox:
+  backend: e2b            # e2b | docker
+  e2b_template: physforge-sandbox
+  docker_image: physforge-sandbox:latest
+  timeout_s: 120
+  memory_mb: 2048
+  cpus: 2.0
+
+pipeline:
+  max_rounds: 3
+  max_reissue: 1
+  max_schema_retries: 3
+  min_checkpoints: 2
+  max_checkpoints: 4
+  max_search_attempts: 20
+  solver_max_turns: 40
+  agent_max_turns: 60
+
+paths:
+  runs_dir: runs
+  pools_dir: pools
+  data_dir: data
+  cache_dir: data/cache

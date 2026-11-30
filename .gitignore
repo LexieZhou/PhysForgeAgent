@@ -1,0 +1,24 @@
+# Secrets
+.env
+
+# Runtime artifacts
+runs/
+pools/
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Tooling caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+
+# OS
+.DS_Store

@@ -1,0 +1,186 @@
+"""Configuration loading and validation.
+
+Role -> model mapping lives only in YAML (``configs/default.yaml``). Code must obtain models
+through :class:`Config`, never hardcode model names.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "configs" / "default.yaml"
+DEFAULT_SUBFIELDS_PATH = PROJECT_ROOT / "configs" / "subfields.yaml"
+
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
+# Sampling params that Claude models reject; they must never be configured for a Claude role.
+_CLAUDE_FORBIDDEN_PARAMS = frozenset({"temperature", "top_p", "top_k"})
+
+
+class ConfigError(ValueError):
+    """Raised when a configuration file is missing or invalid."""
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class RoleConfig(_Strict):
+    model: str = Field(
+        min_length=1, description="LiteLLM model string, e.g. anthropic/claude-opus-5-5"
+    )
+    effort: Effort | None = None
+    max_tokens: int = Field(default=32000, gt=0)
+    extra_params: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def is_claude(self) -> bool:
+        return "claude" in self.model.lower()
+
+    @model_validator(mode="after")
+    def _check_claude_params(self) -> RoleConfig:
+        if self.is_claude:
+            bad = _CLAUDE_FORBIDDEN_PARAMS & self.extra_params.keys()
+            if bad:
+                raise ValueError(
+                    f"{self.model}: Claude models reject sampling params {sorted(bad)}; remove them"
+                )
+            thinking = self.extra_params.get("thinking")
+            if isinstance(thinking, dict) and thinking.get("type") == "disabled":
+                raise ValueError(f"{self.model}: thinking cannot be disabled on this model")
+        return self
+
+
+class RolesConfig(_Strict):
+    constructor: RoleConfig
+    solver: RoleConfig
+    attributor: RoleConfig
+    strong_solver: RoleConfig
+
+    @model_validator(mode="after")
+    def _solvers_differ_from_constructor(self) -> RolesConfig:
+        for name in ("solver", "strong_solver"):
+            role: RoleConfig = getattr(self, name)
+            if role.model == self.constructor.model:
+                raise ValueError(
+                    f"roles.{name}.model must differ from roles.constructor.model "
+                    f"(both are {role.model!r}); the solver must be independent of the constructor"
+                )
+        return self
+
+
+class ModelPrice(_Strict):
+    input_per_mtok: float = Field(ge=0)
+    output_per_mtok: float = Field(ge=0)
+    cache_read_per_mtok: float | None = Field(default=None, ge=0)
+
+
+class BudgetConfig(_Strict):
+    max_usd_per_challenge: float = Field(default=20.0, gt=0)
+    price_overrides: dict[str, ModelPrice] = Field(default_factory=dict)
+
+
+class SandboxConfig(_Strict):
+    backend: Literal["e2b", "docker"] = "e2b"
+    e2b_template: str = "physforge-sandbox"
+    docker_image: str = "physforge-sandbox:latest"
+    timeout_s: int = Field(default=120, gt=0)
+    memory_mb: int = Field(default=2048, gt=0)
+    cpus: float = Field(default=2.0, gt=0)
+
+
+class PipelineConfig(_Strict):
+    max_rounds: int = Field(default=3, ge=1)
+    max_reissue: int = Field(default=1, ge=0)
+    max_schema_retries: int = Field(default=3, ge=0)
+    min_checkpoints: int = Field(default=2, ge=1)
+    max_checkpoints: int = Field(default=4, ge=1)
+    max_search_attempts: int = Field(default=20, ge=1)
+    solver_max_turns: int = Field(default=40, ge=1)
+    agent_max_turns: int = Field(default=60, ge=1)
+
+    @model_validator(mode="after")
+    def _checkpoint_range(self) -> PipelineConfig:
+        if self.min_checkpoints > self.max_checkpoints:
+            raise ValueError("pipeline.min_checkpoints must be <= pipeline.max_checkpoints")
+        return self
+
+
+class PathsConfig(_Strict):
+    runs_dir: Path = Path("runs")
+    pools_dir: Path = Path("pools")
+    data_dir: Path = Path("data")
+    cache_dir: Path = Path("data/cache")
+
+    def resolved(self, root: Path) -> PathsConfig:
+        """Return a copy with relative paths resolved against ``root``."""
+
+        def fix(p: Path) -> Path:
+            return p if p.is_absolute() else (root / p).resolve()
+
+        return PathsConfig(
+            runs_dir=fix(self.runs_dir),
+            pools_dir=fix(self.pools_dir),
+            data_dir=fix(self.data_dir),
+            cache_dir=fix(self.cache_dir),
+        )
+
+
+class SubfieldConfig(_Strict):
+    arxiv_categories: list[str] = Field(min_length=1)
+    description: str = ""
+
+
+class Config(_Strict):
+    roles: RolesConfig
+    budget: BudgetConfig = BudgetConfig()
+    sandbox: SandboxConfig = SandboxConfig()
+    pipeline: PipelineConfig = PipelineConfig()
+    paths: PathsConfig = PathsConfig()
+    subfields: dict[str, SubfieldConfig] = Field(default_factory=dict)
+
+    def subfield(self, name: str) -> SubfieldConfig:
+        try:
+            return self.subfields[name]
+        except KeyError:
+            known = ", ".join(sorted(self.subfields)) or "<none>"
+            raise ConfigError(f"unknown subfield {name!r}; known subfields: {known}") from None
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        raise ConfigError(f"config file not found: {path}")
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path}: top level must be a mapping")
+    return data
+
+
+def load_config(
+    path: Path | str | None = None,
+    subfields_path: Path | str | None = None,
+) -> Config:
+    """Load and validate the configuration.
+
+    ``path`` defaults to ``$PHYSFORGE_CONFIG`` or ``configs/default.yaml``. Relative paths in the
+    ``paths`` section are resolved against the project root (the parent of the config directory).
+    """
+    cfg_path = Path(path or os.environ.get("PHYSFORGE_CONFIG") or DEFAULT_CONFIG_PATH).resolve()
+    sub_path = Path(subfields_path or cfg_path.parent / "subfields.yaml").resolve()
+
+    data = _read_yaml(cfg_path)
+    if "subfields" not in data and sub_path.is_file():
+        data["subfields"] = _read_yaml(sub_path).get("subfields", {})
+
+    try:
+        cfg = Config.model_validate(data)
+    except ValueError as e:  # pydantic.ValidationError subclasses ValueError
+        raise ConfigError(f"invalid config {cfg_path}:\n{e}") from e
+
+    return cfg.model_copy(update={"paths": cfg.paths.resolved(cfg_path.parent.parent)})
