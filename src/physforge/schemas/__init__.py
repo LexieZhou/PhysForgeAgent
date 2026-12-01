@@ -7,6 +7,7 @@ from physforge.schemas.anchor import (
     CheckResult,
     Equation,
     PaperIndex,
+    ParsedPaper,
     Section,
 )
 from physforge.schemas.attribution import (
@@ -83,6 +84,7 @@ __all__ = [
     "NumericValue",
     "PaperConsistencyCheck",
     "PaperIndex",
+    "ParsedPaper",
     "ProbeResult",
     "ProblemType",
     "Quality",

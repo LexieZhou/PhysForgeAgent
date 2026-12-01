@@ -1,0 +1,18 @@
+{
+  "arxiv_id": "quant-ph/9709029",
+  "version": 2,
+  "title": "Entanglement of Formation of an Arbitrary State of Two Qubits",
+  "authors": [
+    "William K. Wootters"
+  ],
+  "abstract": "The entanglement of a pure state of a pair of quantum systems is defined as the entropy of either member of the pair. The entanglement of formation of a mixed state is defined as the minimum average entanglement of an ensemble of pure states that represents the given mixed state. An earlier paper [Phys. Rev. Lett. 78, 5022 (1997)] conjectured an explicit formula for the entanglement of formation of a pair of binary quantum objects (qubits) as a function of their density matrix, and proved the formula to be true for a special class of mixed states. The present paper extends the proof to arbitrary states of this system and shows how to construct entanglement-minimizing pure-state decompositions.",
+  "primary_category": "quant-ph",
+  "categories": [
+    "quant-ph"
+  ],
+  "comment": "13 pages, LaTeX, no figures",
+  "journal_ref": "Phys.Rev.Lett.80:2245-2248,1998",
+  "doi": "10.1103/PhysRevLett.80.2245",
+  "published": "1997-09-12T22:10:35Z",
+  "updated": "1997-09-13T14:57:25Z"
+}

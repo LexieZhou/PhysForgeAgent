@@ -1,0 +1,20 @@
+{
+  "arxiv_id": "2310.11350",
+  "version": 2,
+  "title": "Large Deviations in the Symmetric Simple Exclusion Process with Slow Boundaries: A Hydrodynamic Perspective",
+  "authors": [
+    "Soumyabrata Saha",
+    "Tridib Sadhu"
+  ],
+  "abstract": "We revisit the one-dimensional model of the symmetric simple exclusion process slowly coupled with two unequal reservoirs at the boundaries. In its non-equilibrium stationary state, the large deviations functions of density and current have been recently derived using exact microscopic analysis by Derrida, Hirschberg and Sadhu in J. Stat. Phys. 182, 15 (2021). We present an independent derivation using the hydrodynamic approach of the macroscopic fluctuation theory (MFT). The slow coupling introduces additional boundary terms in the MFT-action, which modifies the spatial boundary conditions for the associated variational problem. For the density large deviations, we explicitly solve the corresponding Euler-Lagrange equations using a simple local transformation of the optimal fields. For the current large deviations, our solution is obtained using the additivity principle. In addition to recovering the expression of the large deviations functions, our solution describes the most probable path for these rare fluctuations.",
+  "primary_category": "cond-mat.stat-mech",
+  "categories": [
+    "cond-mat.stat-mech",
+    "math-ph"
+  ],
+  "comment": "36 pages, 5 figures; Several changes made to the earlier draft including two new figures and a section in the Appendix; Submission to SciPost Physics",
+  "journal_ref": "SciPost Phys. 17, 033 (2024)",
+  "doi": "10.21468/SciPostPhys.17.2.033",
+  "published": "2023-10-17T15:39:25Z",
+  "updated": "2024-04-30T17:23:06Z"
+}

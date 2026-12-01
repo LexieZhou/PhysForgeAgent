@@ -1,0 +1,19 @@
+{
+  "arxiv_id": "2511.00451",
+  "version": 2,
+  "title": "Exact Solution and Correlation Functions of Generalized Double Ising Chains",
+  "authors": [
+    "Pavel Khrapov",
+    "Stepan Shchurenkov"
+  ],
+  "abstract": "In this paper the exact solution and correlation functions for a double-chain Ising model with multi-spin interactions and symmetric Hamiltonian density are obtained. The study employs the transfer matrix method to derive fundamental thermodynamic characteristics of the system. The main results include exact expressions for the partition function, free energy, internal energy, specific heat capacity, magnetization, susceptibility, and entropy in a strip of finite length and in the thermodynamic limit. The work provides explicit formulas for the eigenvalues and shows structure of eigenvectors of the transfer matrix. The expression for magnetization in the thermodynamic limit using components of normalized eigenvector corresponding to the maximum eigenvalue is obtained. A detailed analysis is conducted for a special case of interactions involving all kinds of two- and four-spin interactions. This gives the simplified formula for free energy, it is calculated using the root of quadratic equation. Using special relation between parameters the solution for gonihedric model on the plane is obtained. The research reveals properties of the system, including specific features of ground states and phase diagram characteristics. Particular attention is given to the behavior of physical quantities near frustration points and the investigation of spin correlation functions. Plots of physical characteristics, including inverse correlation length, illustrating the obtained results are constructed.",
+  "primary_category": "cond-mat.stat-mech",
+  "categories": [
+    "cond-mat.stat-mech"
+  ],
+  "comment": "7 pages, 6 figures",
+  "journal_ref": null,
+  "doi": null,
+  "published": "2025-11-01T08:35:01Z",
+  "updated": "2025-11-20T11:33:36Z"
+}

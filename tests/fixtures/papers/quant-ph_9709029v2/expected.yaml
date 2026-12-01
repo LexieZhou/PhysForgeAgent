@@ -1,0 +1,39 @@
+arxiv_id: quant-ph/9709029v2
+subfield: quant-ph
+eprint_sha256: 05b1537f3c9666dd8b8ae8cb1e2e56d0d82eb9d799bd30b3c3561521fd7c2cc6
+main_file: quant-ph_9709029.tex
+n_sections: 1
+n_numbered_equations: 24
+first_numbers:
+- '1'
+- '2'
+- '3'
+- '4'
+- '5'
+last_numbers:
+- '20'
+- '21'
+- '22'
+- '23'
+- '24'
+sections: []
+labels:
+  pure: '2'
+  x: '12'
+  'null': '24'
+pdf_crosscheck:
+  agrees: true
+  latex_only: []
+  pdf_only: []
+spot_checks:
+  verified: 2026-12-01, against the arXiv PDF (pdftotext + rendered page)
+  equations:
+  - label: pure
+    number: '2'
+    pdf: E(ψ) = −Tr(ρA log2 ρA) = −Tr(ρB log2 ρB) (2)
+  - label: x
+    number: '12'
+    pdf: ⟨x_i|x̃_j⟩ = λ_i δ_ij (12)
+  - label: 'null'
+    number: '24'
+    pdf: Σ e^{2iθ_j} λ_j = 0 (24)

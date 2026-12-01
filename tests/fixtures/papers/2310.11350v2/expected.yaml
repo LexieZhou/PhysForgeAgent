@@ -1,0 +1,52 @@
+arxiv_id: 2310.11350v2
+subfield: stat-mech
+eprint_sha256: 64b607274e1cb35a060b3084473d391e297c31c3ed5f86a8152f3d149964cdfb
+main_file: SciPostPhys_Article.tex
+n_sections: 23
+n_numbered_equations: 170
+first_numbers:
+- 1a
+- 1b
+- 1c
+- 2a
+- 2b
+last_numbers:
+- 110a
+- 110b
+- '111'
+- '112'
+- '113'
+sections:
+- - '1'
+  - Introduction
+- - '2'
+  - A summary of the old and the new results
+- - '2.1'
+  - Large deviations of density
+- - '2.2'
+  - Large deviations of current
+- - '2.3'
+  - Hydrodynamics of SSEP for the marginal coupling
+- - '3'
+  - Large deviations of density using the MFT
+- - '3.1'
+  - The optimal path
+- - '3.2'
+  - The optimal action
+labels:
+  eq:psi fast: 1b
+  eq:opt eq current two: 41b
+  conserved rho: '112'
+pdf_crosscheck:
+  agrees: true
+  latex_only: []
+  pdf_only: []
+spot_checks:
+  verified: 2026-12-01, against the arXiv PDF (pdftotext + rendered page)
+  equations:
+  - label: eq:psi fast
+    number: 1b
+    pdf: ψfast[ρ(x)] = ∫dx ρ(x) log ... (1b)
+  - label: conserved rho
+    number: '112'
+    pdf: ∫dx ρ(x) = ϱ̄ (112)

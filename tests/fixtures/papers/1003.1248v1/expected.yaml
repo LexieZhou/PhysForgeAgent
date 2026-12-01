@@ -1,0 +1,52 @@
+arxiv_id: 1003.1248v1
+subfield: quant-ph
+eprint_sha256: 0fd713013f0d9580487a394015ba96be4c5e925cba5b28eb9c4755c7b5c42262
+main_file: draft_01_04.tex
+n_sections: 9
+n_numbered_equations: 28
+first_numbers:
+- '1'
+- '2'
+- '3'
+- '4'
+- '5'
+last_numbers:
+- '24'
+- '25'
+- '26'
+- '27'
+- '28'
+sections:
+- - I
+  - Introduction
+- - II
+  - Two-qubit under local bath
+- - III
+  - Factorization law for entanglement decay for $d\otimes 2$ systems
+- - IV
+  - ESD in $n$-qubit system
+- - V
+  - Squeezed thermal bath
+- - VI
+  - Qubit in quantum non demolition (QND) interaction with bath
+- - VII
+  - Sufficient condition for ESD in any finite dimensional system
+- - VIII
+  - Conclusion
+labels:
+  mastereq: '1'
+  evo-ch: '4'
+  ppt3: '25'
+pdf_crosscheck:
+  agrees: true
+  latex_only: []
+  pdf_only: []
+spot_checks:
+  verified: 2026-12-01, against the arXiv PDF (pdftotext + rendered page)
+  equations:
+  - label: evo-ch
+    number: '4'
+    pdf: V = [4x4 matrix] (4)
+  - label: mastereq
+    number: '1'
+    pdf: '... + [2σ+ρσ− − σ−σ+ρ − ρσ...] (1)'

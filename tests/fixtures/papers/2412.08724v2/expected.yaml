@@ -1,0 +1,33 @@
+arxiv_id: 2412.08724v2
+subfield: quant-ph
+eprint_sha256: 844845b53ba500eef2f7b57fef488682794052dc719bb9cdc7c30d35ab2d3ce8
+main_file: SepMasEq_Letter_.tex
+n_sections: 0
+n_numbered_equations: 19
+first_numbers:
+- '1'
+- '2'
+- '3'
+- '4'
+- '5'
+last_numbers:
+- '15'
+- '16'
+- '17'
+- '18'
+- '19'
+sections: []
+labels:
+  eq:Lindblad: '1'
+  eq:SepSto: '13'
+  eq:SolSwap: '19'
+pdf_crosscheck:
+  agrees: true
+  latex_only: []
+  pdf_only: []
+spot_checks:
+  verified: 2026-12-01, against the arXiv PDF (pdftotext + rendered page)
+  equations:
+  - label: eq:Lindblad
+    number: '1'
+    pdf: dρ/dt = i[ρ,H] + Σ L^m ρ L^m† − ... (1)

@@ -311,6 +311,68 @@ def sandbox_check(backend: BackendOpt = None, config: ConfigOpt = None) -> None:
     raise typer.Exit(code=0 if ok else 1)
 
 
+paper_app = typer.Typer(help="Fetch and parse anchor papers (arXiv).", no_args_is_help=True)
+app.add_typer(paper_app, name="paper")
+
+
+@paper_app.command("fetch")
+def paper_fetch(
+    arxiv_id: Annotated[str, typer.Argument(help="arXiv id, e.g. 2412.08724 or 2412.08724v2")],
+    out: Annotated[
+        Path | None, typer.Option("--out", "-o", help="Write parsed.json + anchor.json here.")
+    ] = None,
+    crosscheck: Annotated[
+        bool, typer.Option(help="Also parse the PDF and compare equation numbers.")
+    ] = False,
+    refresh: Annotated[bool, typer.Option(help="Re-download even if cached.")] = False,
+    config: ConfigOpt = None,
+) -> None:
+    """Download (cached) and parse a paper; print its index summary."""
+    from physforge.sources.arxiv import ArxivClient, ArxivError
+    from physforge.sources.paper import crosscheck_numbers, load_paper
+    from physforge.sources.pdf import PdfError, parse_pdf
+
+    cfg = _load(config)
+    try:
+        with ArxivClient(cfg.paths.cache_dir, cfg.sources) as client:
+            loaded = load_paper(client, arxiv_id, refresh=refresh)
+            check = None
+            if crosscheck and loaded.parsed.source_type == "latex":
+                pdf = parse_pdf(client.fetch_pdf(loaded.fetched), cfg.sources.pdf_timeout_s)
+                check = crosscheck_numbers(loaded.parsed, pdf)
+    except (ArxivError, PdfError, ValueError) as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=1) from None
+
+    f, p = loaded.fetched, loaded.parsed
+    nums = [e.number for e in p.numbered_equations]
+    table = Table(title=f"{f.meta.versioned_id}: {f.meta.title}", show_header=False)
+    table.add_row("categories", ", ".join(f.meta.categories))
+    table.add_row("journal_ref / doi", f"{f.meta.journal_ref or '-'} / {f.meta.doi or '-'}")
+    table.add_row("source", f"{p.source_type} ({f.kind}, {f.size_bytes} bytes), main={p.main_file}")
+    table.add_row("sha256", f.sha256)
+    table.add_row("sections", str(len(p.index.sections)))
+    table.add_row(
+        "numbered equations", f"{len(nums)}" + (f" ({nums[0]} .. {nums[-1]})" if nums else "")
+    )
+    table.add_row("cache", str(f.cache_dir))
+    for w in p.warnings:
+        table.add_row("[yellow]warning[/]", w)
+    if check is not None:
+        verdict = "[green]agree[/]" if check.agrees else "[red]disagree[/]"
+        table.add_row(
+            "PDF cross-check",
+            f"{verdict}: latex-only {check.latex_only[:10]}, pdf-only {check.pdf_only[:10]}",
+        )
+    console.print(table)
+    for s in p.index.sections:
+        console.print(f"  {'  ' * s.level}{s.number or '-'}  {s.title}")
+    target = out or f.cache_dir
+    write_json(target / "parsed.json", p)
+    write_json(target / "anchor.json", loaded.to_anchor())
+    console.print(f"wrote {target / 'parsed.json'} and anchor.json")
+
+
 @app.command()
 def report(run_dir: Path) -> None:
     """Generate a human review report for a run."""

@@ -1,0 +1,55 @@
+arxiv_id: 2604.16992v1
+subfield: stat-mech
+eprint_sha256: e7bb626413526cdf8f3eeb549b08add3f56ff7adf85da2c07d3af0cf0e7be70a
+main_file: manuscript.tex
+n_sections: 9
+n_numbered_equations: 80
+first_numbers:
+- '1'
+- '2'
+- '3'
+- '4'
+- '5'
+last_numbers:
+- '74'
+- '75'
+- '76'
+- '77'
+- '78'
+sections:
+- - I
+  - Introduction
+- - II
+  - Model
+- - III
+  - Derivation and Result
+- - III A
+  - Transfer matrix
+- - III B
+  - Fermionic representation
+- - III B 1
+  - Jordan-Wigner transformation
+- - III B 2
+  - Direct product decomposition
+- - III C
+  - Partition function
+labels:
+  eq1: '1'
+  eq39: '39'
+  eq78: '78'
+pdf_crosscheck:
+  agrees: true
+  latex_only: []
+  pdf_only: []
+spot_checks:
+  verified: 2026-12-01, against the arXiv PDF (pdftotext + rendered page)
+  equations:
+  - label: eq1
+    number: '1'
+    pdf: H = −J1 Σ s_i s_j − J2 Σ s_i s_j (1)
+  - label: eq39
+    number: '39'
+    pdf: Σ C_j† C_j = Σ η_q† η_q (39)
+  - label: eq78
+    number: '78'
+    pdf: θ_lj = arccos[(cos ... + cos ...)/2] (78)

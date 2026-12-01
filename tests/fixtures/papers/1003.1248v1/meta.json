@@ -1,0 +1,19 @@
+{
+  "arxiv_id": "1003.1248",
+  "version": 1,
+  "title": "Entanglement dynamics under local Lindblad evolution",
+  "authors": [
+    "Sandeep K. Goyal",
+    "Sibasish Ghosh"
+  ],
+  "abstract": "The phenomenon of entanglement sudden death (ESD) in finite dimensional composite open systems is described here for both bi-partite as well as multipartite cases, where individual subsystems undergo Lindblad type heat bath evolution. ESD is found to be generic for non-zero temperature of the bath. At T=0, one-sided action of the heat bath on pure entangled states of two qubits does not show ESD.",
+  "primary_category": "quant-ph",
+  "categories": [
+    "quant-ph"
+  ],
+  "comment": null,
+  "journal_ref": null,
+  "doi": null,
+  "published": "2010-03-05T12:23:32Z",
+  "updated": "2010-03-05T12:23:32Z"
+}

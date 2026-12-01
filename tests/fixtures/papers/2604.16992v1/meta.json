@@ -1,0 +1,20 @@
+{
+  "arxiv_id": "2604.16992",
+  "version": 1,
+  "title": "Solution of the Ising model with Brascamp-Kunz boundary conditions by the transfer matrix method",
+  "authors": [
+    "De-Zhang Li",
+    "Xin Wang"
+  ],
+  "abstract": "The square lattice Ising model under the Brascamp-Kunz boundary conditions is a well-known exactly solvable lattice model. The exact solution of this system has been derived within the framework of Pfaffian-type method. In this paper we provide a derivation for the solution by the Schultz-Mattis-Lieb method in the transfer matrix formalism. We set special interactions on the boundaries and take certain limit of these interactions, so that the system under the Brascamp-Kunz boundary conditions is transformed into another system under the toroidal boundary conditions. The Schultz-Mattis-Lieb method is applied to the mapping system and the partition function is exactly solved in the fermionic representation. The Fisher zeros are analytically calculated and the physical critical point is identified. We also discuss the difference between the transfer matrix approaches to the Brascamp-Kunz and to the toroidal boundary conditions. Our work introduces a member to the family of transfer-matrix-based studies for Ising model under various boundary conditions.",
+  "primary_category": "cond-mat.stat-mech",
+  "categories": [
+    "cond-mat.stat-mech",
+    "math-ph"
+  ],
+  "comment": "12 pages, 2 figs",
+  "journal_ref": "APS Open Sci. 1, 000125 (2026)",
+  "doi": "10.1103/1dby-z8np",
+  "published": "2026-04-18T13:36:21Z",
+  "updated": "2026-04-18T13:36:21Z"
+}

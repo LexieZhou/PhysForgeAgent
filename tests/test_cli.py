@@ -106,3 +106,27 @@ def test_sandbox_check_local() -> None:
     result = runner.invoke(app, ["sandbox", "check", "--backend", "local"])
     assert result.exit_code == 0, result.output
     assert "NETWORK: blocked" in result.output
+
+
+def test_paper_fetch(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import physforge.sources.arxiv as arxiv_mod
+    from physforge.schemas import Anchor, ParsedPaper
+    from tests.sources.fakes import FakeArxiv, fixture_eprint, make_result
+
+    fake = FakeArxiv()
+    fake.add(
+        make_result("2604.16992v1", "Ising BK", ("cond-mat.stat-mech",)),
+        eprint=fixture_eprint("2604.16992v1"),
+    )
+    monkeypatch.setattr(arxiv_mod, "ArxivClient", lambda *a, **k: fake.client(tmp_path / "c"))
+    out = tmp_path / "out"
+    result = runner.invoke(app, ["paper", "fetch", "2604.16992", "-o", str(out)])
+    assert result.exit_code == 0, result.output
+    assert "numbered equations" in result.output and "80 (1 .. 78)" in result.output
+    assert "III B 1" in result.output
+    parsed = ParsedPaper.model_validate_json((out / "parsed.json").read_text())
+    anchor = Anchor.model_validate_json((out / "anchor.json").read_text())
+    assert len(parsed.numbered_equations) == 80 and anchor.version == 1
+
+    bad = runner.invoke(app, ["paper", "fetch", "9999.99999", "-o", str(out)])
+    assert bad.exit_code == 1 and "no paper" in bad.output

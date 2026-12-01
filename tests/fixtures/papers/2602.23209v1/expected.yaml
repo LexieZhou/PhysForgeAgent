@@ -1,0 +1,52 @@
+arxiv_id: 2602.23209v1
+subfield: stat-mech
+eprint_sha256: f9614988c7c5babc4a74cf12280c7c036b9dac61473dd135f36d7e34e0928ee5
+main_file: q-Tasep-v2.tex
+n_sections: 63
+n_numbered_equations: 261
+first_numbers:
+- '1'
+- '2'
+- '3'
+- '4'
+- '5'
+last_numbers:
+- '252'
+- '253'
+- '254'
+- '255'
+- '256'
+sections:
+- - '1'
+  - Introduction and summary of main results
+- - '2'
+  - Continuous time $q$-TASEP
+- - '2.1'
+  - Definition of the model
+- - '2.2'
+  - Fredholm determinant formulae
+- - 2.2.1
+  - Step initial condition
+- - 2.2.2
+  - Random initial condition
+- - '2.3'
+  - Weak noise limit of Fredholm determinant formulae
+- - 2.3.1
+  - 'Observable of interest: step initial condition'
+labels:
+  eq:sde-continous-time-q-tasep: '6'
+  eq:def-scattering-amplitude: '126'
+  secondline: '251'
+pdf_crosscheck:
+  agrees: true
+  latex_only: []
+  pdf_only: []
+spot_checks:
+  verified: 2026-12-01, against the arXiv PDF (pdftotext + rendered page)
+  equations:
+  - label: eq:sde-continous-time-q-tasep
+    number: '6'
+    pdf: dz_n = a_n(q − 1)(z_n − z_{n−1})dt + (q − 1)z_n dM_n (6)
+  - label: eq:def-scattering-amplitude
+    number: '126'
+    pdf: ϕ_n ≃ (...), ϕ̄_n ≃ (...) (126)

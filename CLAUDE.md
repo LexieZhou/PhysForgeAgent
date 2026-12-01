@@ -124,6 +124,7 @@ uv run mypy src
 uv run physforge run --subfield quant-ph --n 1        # run one synthesis request
 uv run physforge resume <request_id>
 uv run physforge grade <challenge.json> <submission.py>   # test the grader on its own
+uv run physforge paper fetch <arxiv_id> --crosscheck  # download + parse a paper, compare eq numbers with its PDF
 uv run physforge solve <challenge.yaml|json> -c configs/dev.yaml   # S3 + S4 on one challenge (golden ones: tests/fixtures/golden/)
 uv run physforge report runs/<request_id>             # generate a human review report
 uv run physforge export --pool validated --format critpt

@@ -59,3 +59,10 @@ paths:
   pools_dir: pools
   data_dir: data
   cache_dir: data/cache
+
+sources:
+  arxiv_delay_s: 3.0       # arXiv asks for >= 3 s between requests
+  http_timeout_s: 60
+  max_download_mb: 50      # e-print / PDF download cap
+  max_extracted_mb: 50     # cap on text files extracted from a source tarball
+  pdf_timeout_s: 120       # pdftotext timeout (PDF fallback)

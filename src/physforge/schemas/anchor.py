@@ -72,6 +72,32 @@ class PaperIndex(Schema):
         return self
 
 
+class ParsedPaper(Schema):
+    """A paper parsed from its LaTeX source (or PDF fallback): index + LLM-friendly text.
+
+    ``text`` is the flattened body: ``\\input``s expanded, comments stripped, every numbered
+    equation row carries an explicit ``\\tag{N}`` with its printed number, and ``\\eqref``/
+    ``\\ref`` to known labels are replaced by the printed numbers. ``section_spans`` maps each
+    section id to its ``[start, end)`` character range in ``text`` (subsections included).
+    """
+
+    source_type: Literal["latex", "pdf"]
+    main_file: str | None = None
+    index: PaperIndex = Field(default_factory=PaperIndex)
+    text: str = ""
+    section_spans: dict[str, tuple[int, int]] = Field(default_factory=dict)
+    macros: list[str] = Field(default_factory=list)  # preamble macro definitions, verbatim
+    warnings: list[str] = Field(default_factory=list)
+
+    @property
+    def numbered_equations(self) -> list[Equation]:
+        return [e for e in self.index.equations if e.number]
+
+    def section_text(self, section_id: str) -> str:
+        start, end = self.section_spans[section_id]
+        return self.text[start:end]
+
+
 class Anchor(Schema):
     arxiv_id: str = Field(pattern=ARXIV_ID_PATTERN)
     version: int | None = Field(default=None, ge=1)

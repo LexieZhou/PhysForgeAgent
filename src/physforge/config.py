@@ -127,6 +127,16 @@ class PipelineConfig(_Strict):
         return self
 
 
+class SourcesConfig(_Strict):
+    """Paper sources (arXiv). arXiv asks clients to wait >= 3 s between requests."""
+
+    arxiv_delay_s: float = Field(default=3.0, ge=0)
+    http_timeout_s: float = Field(default=60.0, gt=0)
+    max_download_mb: float = Field(default=50.0, gt=0)
+    max_extracted_mb: float = Field(default=50.0, gt=0)
+    pdf_timeout_s: float = Field(default=120.0, gt=0)
+
+
 class PathsConfig(_Strict):
     runs_dir: Path = Path("runs")
     pools_dir: Path = Path("pools")
@@ -157,6 +167,7 @@ class Config(_Strict):
     budget: BudgetConfig = BudgetConfig()
     sandbox: SandboxConfig = SandboxConfig()
     pipeline: PipelineConfig = PipelineConfig()
+    sources: SourcesConfig = SourcesConfig()
     paths: PathsConfig = PathsConfig()
     subfields: dict[str, SubfieldConfig] = Field(default_factory=dict)
 
