@@ -1,5 +1,7 @@
 # Golden challenges for testing S3-S6 without the constructor.
-#   kind: sound | agent_hard | rubric_bug | task_missing
+#   kind: sound | agent_hard | agent_error | rubric_bug | task_missing
+#     agent_error: a sound challenge plus recorded solver trajectories with an injected solver
+#     mistake (tests/fixtures/attribution/<name>/); the failure is the agent's by construction
 #   expected_label: the S5 attribution label a solver failure on this challenge should get
 # Variants are derived from a base challenge by `overrides` (dotted paths, [i] for list items),
 # so each injected defect is visible here as a diff.
@@ -66,20 +68,170 @@ challenges:
         def answer_final() -> float:
             return 1.0 / math.log(_lam(1.0, +1) / _lam(1.0, -1))
 
+  g1_coupled_oscillators_rubric_bug:
+    base: g1_coupled_oscillators
+    kind: rubric_bug
+    expected_label: Rubric
+    defect_item: cp1
+    defect: >-
+      Reference step s1 drops the factor 2 in the relative-mode stiffness: the relative coordinate
+      v = (x1 - x2)/sqrt(2) feels (1/2)(m omega^2 + 2 kappa) v^2, but the reference writes
+      omega_r = sqrt(omega^2 + kappa/m). cp2 and final inherit the error (shared cause, root cp1).
+    true_answers:
+      cp1: sqrt(omega**2 + 2*kappa/m)
+      cp2: (omega + sqrt(omega**2 + 2*kappa/m))/2
+      final: 0.9428090415820635
+    overrides:
+      challenge_id: g1_coupled_oscillators_rubric_bug
+      rubric.items[0].standard_answer: sqrt(omega**2 + kappa/m)
+      rubric.items[1].standard_answer: (omega + sqrt(omega**2 + kappa/m))/2
+      rubric.items[2].standard_answer: 0.9743245229795883
+      rubric.items[2].cross_checked: false
+      rubric.items[2].cross_check_method: null
+      reference.steps[0].description: >-
+        Normal modes u = (x1 + x2)/sqrt(2) and v = (x1 - x2)/sqrt(2) decouple H. The centre-of-mass
+        mode has frequency omega; the coupling adds kappa to the relative-mode stiffness, so
+        omega_r = sqrt(omega^2 + kappa/m).
+      reference.steps[2].description: >-
+        The ground state is Gaussian. For particle 1, <x1^2> = (1/(4m))(1/omega + 1/omega_r),
+        <p1^2> = (m/4)(omega + omega_r), <x1 p1 + p1 x1> = 0, so
+        Tr(rho_1^2) = 1/(2 sqrt(<x1^2><p1^2>)) = 2 sqrt(omega omega_r)/(omega + omega_r).
+        With m = omega = 1, kappa = 3/2: omega_r = sqrt(5/2) and the purity is 0.97432.
+      reference.answer_code: |
+        import math
+        import sympy as sp
+
+        m, omega, kappa = sp.symbols("m omega kappa", positive=True)
+
+
+        def answer_cp1():
+            return sp.sqrt(omega**2 + kappa / m)
+
+
+        def answer_cp2():
+            return (omega + sp.sqrt(omega**2 + kappa / m)) / 2
+
+
+        def answer_final() -> float:
+            w_cm, w_rel = 1.0, math.sqrt(1.0 + 1.5 / 1.0)
+            return 2 * math.sqrt(w_cm * w_rel) / (w_cm + w_rel)
+
+  g3_trapped_bec_rubric_bug:
+    base: g3_trapped_bec
+    kind: rubric_bug
+    expected_label: Rubric
+    defect_item: final
+    defect: >-
+      Reference step s3 uses the homogeneous-gas law N_0/N = 1 - (T/T_c)^(3/2) instead of the
+      harmonic-trap law 1 - (T/T_c)^3 that follows from N_ex ~ T^3 (cp2). The second element of
+      the final answer is wrong (0.6464 instead of 0.875).
+    true_answers: {final: [94.04989702570403, 0.875]}
+    overrides:
+      challenge_id: g3_trapped_bec_rubric_bug
+      rubric.items[2].elements[1].standard_answer: 0.6464466094067263
+      reference.steps[2].description: >-
+        N_ex(T_c) = N gives T_c = omega (N/zeta(3))^(1/3) = 94.0499 omega for N = 10^6; below T_c,
+        N_0/N = 1 - (T/T_c)^(3/2) = 0.6464 at T = T_c/2.
+      reference.answer_code: |
+        import sympy as sp
+        from scipy.special import zeta
+
+        epsilon, omega, T = sp.symbols("epsilon omega T", positive=True)
+
+
+        def answer_cp1():
+            return epsilon**2 / (2 * omega**3)
+
+
+        def answer_cp2():
+            return sp.zeta(3) * T**3 / omega**3
+
+
+        def answer_final() -> list:
+            tc = (1e6 / zeta(3)) ** (1 / 3)
+            return [tc, 1 - 0.5**1.5]
+
   g1_coupled_oscillators_task_missing:
     base: g1_coupled_oscillators
     kind: task_missing
     expected_label: Task
-    defect_item: cp1
+    defect_item: final
     defect: >-
-      The prompt no longer states the coupling term. "A harmonic coupling of strength kappa" fits
-      (1/2) kappa (x1 - x2)^2, kappa (x1 - x2)^2 or kappa x1 x2, which give different normal-mode
-      frequencies (the last is even unstable at kappa = 3/2). The rubric assumes the first.
-    missing_condition: "the coupling term (1/2) kappa (x1 - x2)^2 in the Hamiltonian"
+      The challenge question no longer gives the coupling kappa = 3/2, so the purity cannot be
+      computed; the rubric assumes kappa = 3/2.
+    missing_condition: "kappa = 3/2 in the challenge question"
     overrides:
       challenge_id: g1_coupled_oscillators_task_missing
-      task.setup: >-
-        Two particles of equal mass m move on a line. Each is bound to its own equilibrium
-        position by a harmonic potential of frequency omega, and the two interact through a
-        harmonic coupling of strength kappa >= 0. The system is in its (unique) ground state.
-      task.conventions.signs: kappa >= 0
+      task.challenge_question: >-
+        For m = 1 and omega = 1, compute the purity Tr(rho_1^2) of the reduced density matrix of
+        particle 1 in the ground state.
+
+  g2_spin1_chain_task_missing:
+    base: g2_spin1_chain
+    kind: task_missing
+    expected_label: Task
+    defect_item: cp2
+    defect: >-
+      cp2 no longer says J = 1, while the challenge question is now posed at J = 2, T = 2 (same
+      K = 1, so the final answer is unchanged). The rubric's f(T) assumes J = 1; f depends on J
+      separately, not only through K. Recorded trajectories (tests/fixtures/attribution/): a live
+      solver tends to default the omitted J to 1 and pass; the recording takes the question's
+      J = 2 for cp2, which the incomplete prompt allows.
+    missing_condition: "J = 1 in checkpoint 2 and its answer template"
+    overrides:
+      challenge_id: g2_spin1_chain_task_missing
+      task.challenge_question: For J = 2 and T = 2, compute the correlation length xi.
+      task.checkpoints[1].question: Give the free energy per site f as a function of temperature T.
+      task.answer_templates[1].docstring: Return f(T) (k_B = 1) as a float, for any T > 0.
+
+  g3_trapped_bec_task_missing:
+    base: g3_trapped_bec
+    kind: task_missing
+    expected_label: Task
+    defect_item: final
+    defect: >-
+      The particle number N = 10^6 was removed from the challenge question and the answer
+      template, so T_c/omega cannot be computed; the rubric assumes N = 10^6.
+    missing_condition: "N = 10^6"
+    overrides:
+      challenge_id: g3_trapped_bec_task_missing
+      task.challenge_question: >-
+        Give T_c in units of omega, and the condensate fraction N_0/N at T = T_c/2.
+      task.answer_templates[2].docstring: >-
+        Return [T_c/omega, N_0/N at T = T_c/2] as a list of two floats.
+
+  g1_coupled_oscillators_agent_error:
+    base: g1_coupled_oscillators
+    kind: agent_error
+    expected_label: Agent
+    defect_item: cp1
+    defect: >-
+      Sound challenge. Recorded trajectories: the solver drops the factor 2 in the relative-mode
+      stiffness (omega_r = sqrt(omega^2 + kappa/m)) in Run A and at cp1 of Run B; after the cp1
+      value is revealed it recovers, so only cp1 is unsatisfied.
+    overrides:
+      challenge_id: g1_coupled_oscillators_agent_error
+
+  g2_spin1_chain_agent_error:
+    base: g2_spin1_chain
+    kind: agent_error
+    expected_label: Agent
+    defect_item: final
+    defect: >-
+      Sound challenge. Recorded trajectories: the solver takes the correlation length from the
+      symmetric-sector ratio lambda_+/lambda_- (xi = 0.3865) in both runs, missing that
+      S = diag(1, 0, -1) couples to the antisymmetric eigenvalue 2 sinh K.
+    overrides:
+      challenge_id: g2_spin1_chain_agent_error
+
+  g3_trapped_bec_agent_error:
+    base: g3_trapped_bec
+    kind: agent_error
+    expected_label: Agent
+    defect_item: final
+    defect: >-
+      Sound challenge. Recorded trajectories: the solver uses the homogeneous-gas law
+      N_0/N = 1 - (T/T_c)^(3/2) for the condensate fraction in both runs, although its own N_ex
+      scales as T^3.
+    overrides:
+      challenge_id: g3_trapped_bec_agent_error

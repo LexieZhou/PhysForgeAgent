@@ -25,6 +25,7 @@ from physforge.llm import (
 from physforge.llm.base import INVALID_ARGS_KEY, TOOL_CALLS
 from physforge.llm.litellm_client import (
     LiteLLMClient,
+    _is_retryable,
     _parse_arguments,
     cost_from_price,
     to_provider_messages,
@@ -336,6 +337,38 @@ async def test_gives_up_after_max_retries(fake_anthropic: FakeAnthropic, tmp_pat
     [record] = client.call_log.read()
     assert record.error is not None
     assert record.cost_usd == 0
+
+
+def test_timeouts_are_retryable():
+    import litellm
+
+    # litellm.Timeout subclasses openai's APIConnectionError (not litellm's) and has status 408
+    assert _is_retryable(litellm.Timeout(message="Read timed out", model="m", llm_provider="x"))
+    assert not _is_retryable(ValueError("x"))
+
+
+STREAM = {"input_tokens": 10, "output_tokens": 5}
+
+
+async def test_stalled_stream_is_retried(fake_anthropic: FakeAnthropic):
+    events = stream_events(text="ok", tool=None, usage=STREAM)
+    fake_anthropic.reply_sse(events, stall_after=3, stall_s=3.0)  # opens, then goes silent
+    fake_anthropic.reply_sse(events)
+    sleeps: list[float] = []
+    client = make_client(fake_anthropic, sleeps=sleeps, stream=True, stream_idle_timeout_s=0.3)
+    resp = await client.complete(convo())
+    assert resp.text == "ok"
+    assert resp.attempts == 2 and len(sleeps) == 1
+    assert len(fake_anthropic.requests) == 2
+
+
+async def test_stalled_stream_gives_up_after_max_retries(fake_anthropic: FakeAnthropic):
+    fake_anthropic.reply_sse(
+        stream_events(text="ok", tool=None, usage=STREAM), stall_after=0, stall_s=3.0
+    )
+    client = make_client(fake_anthropic, stream=True, stream_idle_timeout_s=0.3, max_retries=0)
+    with pytest.raises(LLMError, match="StreamStalled"):
+        await client.complete(convo())
 
 
 def test_parse_arguments():

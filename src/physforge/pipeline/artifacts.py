@@ -137,3 +137,11 @@ class RoundPaths:
     @property
     def repair(self) -> Path:
         return self.dir / "repair.json"
+
+    @property
+    def attribution_trajectory(self) -> Path:
+        return self.dir / "attribution.trajectory.jsonl"
+
+    @property
+    def repair_trajectory(self) -> Path:
+        return self.dir / "repair.trajectory.jsonl"

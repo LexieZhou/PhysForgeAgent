@@ -11,7 +11,9 @@ from typing import Any
 
 import yaml
 
+from physforge.pipeline.artifacts import load_trajectory
 from physforge.schemas.challenge import Challenge
+from physforge.schemas.run import Trajectory
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
 _SEGMENT = re.compile(r"^(\w+)(?:\[(\d+)\])?$")
@@ -86,3 +88,23 @@ def names(*kinds: str) -> list[str]:
 
 
 SOUND = names("sound")
+
+
+ATTRIBUTION_DIR = Path(__file__).parent / "fixtures" / "attribution"
+
+
+def has_recording(name: str) -> bool:
+    return (ATTRIBUTION_DIR / name / "run_a.trajectory.jsonl").exists()
+
+
+def recorded_trajectories(name: str) -> tuple[Trajectory, Trajectory]:
+    """Recorded (Run A, Run B) for a variant (every ``agent_error`` one, and see the manifest)."""
+    d = ATTRIBUTION_DIR / name
+    return load_trajectory(d / "run_a.trajectory.jsonl"), load_trajectory(
+        d / "run_b.trajectory.jsonl"
+    )
+
+
+# The 9 broken variants of the Phase 5 attribution evaluation.
+BROKEN = names("rubric_bug", "task_missing", "agent_error")
+RECORDED = [n for n in BROKEN if has_recording(n)]

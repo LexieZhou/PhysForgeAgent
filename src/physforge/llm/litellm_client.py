@@ -54,18 +54,27 @@ from litellm.exceptions import (
     InternalServerError,
     RateLimitError,
     ServiceUnavailableError,
+    Timeout,
 )
 
 litellm.suppress_debug_info = True
 
 MAX_EXPLICIT_CACHE_BREAKPOINTS = 3  # + 1 for top-level automatic caching = API limit of 4
 _CACHE_CONTROL = {"type": "ephemeral"}
+
+
+class StreamStalled(Exception):
+    """No stream chunk arrived within ``stream_idle_timeout_s`` (a hung connection)."""
+
+
 _RETRYABLE = (
     RateLimitError,
     InternalServerError,
     ServiceUnavailableError,
     BadGatewayError,
-    APIConnectionError,  # includes Timeout
+    APIConnectionError,
+    Timeout,  # subclasses openai's APIConnectionError, not litellm's: list it explicitly
+    StreamStalled,
 )
 
 
@@ -73,7 +82,7 @@ def _is_retryable(e: Exception) -> bool:
     if isinstance(e, _RETRYABLE):
         return True
     status = getattr(e, "status_code", None)
-    return isinstance(status, int) and (status == 429 or status >= 500)
+    return isinstance(status, int) and (status in (408, 429) or status >= 500)
 
 
 def _jsonable(obj: Any) -> Any:
@@ -260,10 +269,21 @@ class LiteLLMClient(BaseLLMClient):
     async def _call_once(self, kwargs: dict[str, Any]) -> Any:
         if not self.cfg.use_streaming:
             return await litellm.acompletion(**kwargs)
-        stream = await litellm.acompletion(
-            **kwargs, stream=True, stream_options={"include_usage": True}
-        )
-        chunks = [chunk async for chunk in stream]
+        idle = self.cfg.stream_idle_timeout_s
+        try:
+            stream = await asyncio.wait_for(
+                litellm.acompletion(**kwargs, stream=True, stream_options={"include_usage": True}),
+                timeout=idle,
+            )
+            it = aiter(stream)
+            chunks = []
+            while True:
+                try:
+                    chunks.append(await asyncio.wait_for(anext(it), timeout=idle))
+                except StopAsyncIteration:
+                    break
+        except TimeoutError as e:
+            raise StreamStalled(f"no stream data for {idle:g}s") from e
         built = litellm.stream_chunk_builder(chunks, messages=kwargs["messages"])
         if built is None:
             raise LLMError(f"{self.model}: empty stream")

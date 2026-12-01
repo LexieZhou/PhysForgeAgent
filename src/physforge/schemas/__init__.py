@@ -48,6 +48,7 @@ from physforge.schemas.labels import (
     Quality,
     RunId,
 )
+from physforge.schemas.repair import AnswerChange, RepairChange, RepairRecord
 from physforge.schemas.request import SynthesisRequest
 from physforge.schemas.run import ItemScore, Message, ScoreReport, ToolCall, Trajectory, Usage
 from physforge.schemas.values import Complex, NumericValue
@@ -55,6 +56,7 @@ from physforge.schemas.values import Complex, NumericValue
 __all__ = [
     "Anchor",
     "AnchorCheck",
+    "AnswerChange",
     "AnswerForm",
     "AnswerTemplate",
     "Attribution",
@@ -85,6 +87,8 @@ __all__ = [
     "ProblemType",
     "Quality",
     "ReferenceSolution",
+    "RepairChange",
+    "RepairRecord",
     "Rubric",
     "RubricItem",
     "RunId",

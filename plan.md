@@ -184,26 +184,29 @@ Completion notes:
 
 ## Phase 5 — S5 attribution + S6 repair (validated on the broken golden challenges)
 
-- [ ] `prompts/attributor.md`: adapted from WorkGenesis D.6 for physics:
+- [x] *(as `attributor_system.md` + `attributor_task.md`)* `prompts/attributor.md`: adapted from WorkGenesis D.6 for physics:
   - Inputs: task prompt, relevant sections of the anchor paper (the parts of the PaperIndex that are cited), rubric, reference solution, both solver trajectories, unsatisfied items
   - Per item: restate the requirement → find the first wrong step in the solver trajectory → check the corresponding reference-solution step (including its paper citation) → check whether the prompt is missing a condition / ambiguous → assign labels + evidence + tie-break
   - Shared-cause merging: when several failed items trace back to the same earliest error, set `root_cause_item_id` and count it as one defect
   - Classify only, never repair
-- [ ] Attributor tools: `code_exec` (re-run reference-solution code, recompute); `probe_original_setting`: run the solver's method (code extracted from its trajectory) on the paper's original setting and compare with the paper's number — reproducing the paper makes an Agent label less likely, failing makes it more likely (result written to `probe_result`)
-- [ ] `stages/s5_attribute.py`: fresh-context call; schema validation + consistency validation (each evidence locator must resolve in its material, e.g. the trajectory step number exists, the reference-solution step id exists); retry on failure
-- [ ] `prompts/repair.md` + `stages/s6_repair.py` (run by the constructor model):
+- [x] Attributor tools: `code_exec` (re-run reference-solution code, recompute); `probe_original_setting`: run the solver's method (code extracted from its trajectory) on the paper's original setting and compare with the paper's number — reproducing the paper makes an Agent label less likely, failing makes it more likely (result written to `probe_result`)
+- [x] `stages/s5_attribute.py`: fresh-context call; schema validation + consistency validation (each evidence locator must resolve in its material, e.g. the trajectory step number exists, the reference-solution step id exists); retry on failure
+- [x] *(as `repair_system.md` + `repair_task.md`)* `prompts/repair.md` + `stages/s6_repair.py` (run by the constructor model):
   - Rubric defect: fix the wrong reference-solution step → regenerate the standard answer → re-run the reference-solution code and `PaperConsistencyCheck` in the sandbox
   - Task defect: change only the prompt; **automatically diff the standard answers; any change means an invalid repair, retry**
   - Anchors are immutable (in code: anchors are read-only in the repair input, and the output schema contains no anchors)
   - Write `repair.json` (what changed, and which defect it addresses)
-- [ ] The repaired challenge returns to S3 for re-rendering (fresh context), round + 1
+- [x] *(S6 writes `round_<k+1>/challenge.json`; the loop itself is Phase 9; the eval harness re-renders once)* The repaired challenge returns to S3 for re-rendering (fresh context), round + 1
 
 **Acceptance (the most important evaluation of the whole system)**:
-- On the 9 broken variants: `rubric_bug` → primary label Rubric, `task_missing` → primary label Task, `agent_hard` → Agent; at least 7/9 correct (record the confusion matrix in `docs/attribution_eval.md`)
+- On the 9 broken variants: `rubric_bug` → primary label Rubric, `task_missing` → primary label Task, `agent_hard` *(as `agent_error`)* → Agent; at least 7/9 correct (record the confusion matrix in `docs/attribution_eval.md`)
 - After repairing `task_missing`, standard answers are unchanged; after repairing `rubric_bug`, the standard answer equals the correct value
 - Unit tests: invalid Task repairs (that change answers) are blocked; shared-cause merging logic
 
+Status: done on `configs/dev.yaml`. **Still open before pilot runs:** repeat the eval on `default.yaml` (Opus 5.5 attributor/constructor) once its solver models are set: `uv run python -m tests.eval_attribution -c configs/default.yaml`.
+
 Completion notes:
+- 2026-12-01: Done. Live eval on `dev.yaml` (Sonnet 5.5 attributor/constructor, DeepSeek Flash solver, Docker sandbox): **9/9 primary labels correct** (3 Agent, 3 Rubric, 3 Task; confusion matrix in `docs/attribution_eval.md`), all 6 repairs pass their checks (Task: standard answers unchanged; Rubric: the true answers pass the repaired rubric), and every repaired challenge was fully satisfied when re-rendered in round 1; $0.90 total, $0.02–0.20 per variant. Harness: `tests/eval_attribution.py` (S3 → S4 → S5 → S6 → check repair → re-render), dry-run in `tests/test_eval_attribution.py` with scripted clients. Deviations: the 9 broken variants are 3 `rubric_bug` + 3 `task_missing` + 3 `agent_error` (sound challenge + recorded trajectories with one injected solver mistake) instead of `agent_hard`; G4 stays as the separate agent_hard challenge. `g2_spin1_chain_task_missing` also uses recorded trajectories: every number in g2 is 1, so a live solver defaults the omitted J to 1 (= the rubric's assumption) and the defect never fires (first run: "no failure"); missing conditions that work live have no natural default (g1: kappa = 3/2, g3: N = 10^6) — a rule for S2 static checks later. Bug found by the first run and fixed: `litellm.Timeout` subclasses openai's `APIConnectionError` (not litellm's) with status 408, so it was never retried and one hung request failed the stage; it is now retryable, and streams have a per-chunk idle timeout (`RoleConfig.stream_idle_timeout_s`, default 180 s → `StreamStalled`, retried) instead of waiting out the 900 s request timeout. 398 tests pass; ruff + mypy clean.
 
 ---
 

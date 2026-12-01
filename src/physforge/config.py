@@ -40,6 +40,9 @@ class RoleConfig(_Strict):
     # None = stream for Claude models (long outputs), plain requests for others.
     stream: bool | None = None
     timeout_s: float = Field(default=900.0, gt=0)
+    # Streaming only: a gap this long between chunks means a hung connection -> retry. Claude
+    # streams send ping events every few seconds, so this is far above any healthy gap.
+    stream_idle_timeout_s: float = Field(default=180.0, gt=0)
     max_retries: int = Field(default=4, ge=0, description="retries on rate limits / 5xx")
     extra_params: dict[str, Any] = Field(default_factory=dict)
 

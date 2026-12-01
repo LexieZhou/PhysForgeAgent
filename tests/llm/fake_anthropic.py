@@ -9,9 +9,10 @@ from __future__ import annotations
 import json
 import queue
 import threading
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 import pytest
@@ -22,6 +23,8 @@ class Reply:
     kind: str  # "json" | "sse" | "error"
     payload: Any
     status: int = 200
+    stall_after: int | None = None  # sse: stop sending after this many events ...
+    stall_s: float = 0.0  # ... and hold the connection open this long
 
 
 @dataclass
@@ -33,8 +36,10 @@ class FakeAnthropic:
     def reply_json(self, payload: dict[str, Any]) -> None:
         self.replies.put(Reply("json", payload))
 
-    def reply_sse(self, events: list[dict[str, Any]]) -> None:
-        self.replies.put(Reply("sse", events))
+    def reply_sse(
+        self, events: list[dict[str, Any]], *, stall_after: int | None = None, stall_s: float = 0.0
+    ) -> None:
+        self.replies.put(Reply("sse", events, stall_after=stall_after, stall_s=stall_s))
 
     def reply_error(self, status: int, message: str = "error") -> None:
         body = {"type": "error", "error": {"type": "api_error", "message": message}}
@@ -161,9 +166,12 @@ def _handler(fake: FakeAnthropic) -> type[BaseHTTPRequestHandler]:
                 self.send_response(200)
                 self.send_header("content-type", "text/event-stream")
                 self.end_headers()
-                for ev in reply.payload:
+                for i, ev in enumerate(reply.payload):
+                    if reply.stall_after is not None and i >= reply.stall_after:
+                        time.sleep(reply.stall_s)  # a hung stream: open, but silent
+                        return
                     self.wfile.write(f"event: {ev['type']}\ndata: {json.dumps(ev)}\n\n".encode())
-                self.wfile.flush()
+                    self.wfile.flush()
                 return
             data = json.dumps(reply.payload).encode()
             self.send_response(reply.status)
@@ -181,7 +189,8 @@ def _handler(fake: FakeAnthropic) -> type[BaseHTTPRequestHandler]:
 @pytest.fixture
 def fake_anthropic() -> Iterator[FakeAnthropic]:
     fake = FakeAnthropic()
-    server = HTTPServer(("127.0.0.1", 0), _handler(fake))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(fake))  # a stalled reply can't block
+    server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     fake.base_url = f"http://127.0.0.1:{server.server_port}"
