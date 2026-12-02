@@ -12,6 +12,7 @@ import pytest
 from physforge.config import SourcesConfig
 from physforge.sources.arxiv import (
     ArxivError,
+    ArxivUnavailable,
     RateLimiter,
     base_id,
     build_query,
@@ -228,3 +229,53 @@ def test_search_maps_metadata(tmp_path: Path) -> None:
     assert m.journal_ref == "PRA 113, L010403"
     assert m.abs_url == "https://arxiv.org/abs/2412.08724v2"
     assert fake.searches[0].query == "(cat:quant-ph) AND all:Lindblad"
+
+
+# --- arXiv outages (403/429/5xx): retried with backoff, then ArxivUnavailable -------------------
+
+
+def _paper(fa: FakeArxiv) -> None:
+    fa.add(make_result("2412.08724v2"), eprint=gz(TEX))
+
+
+def test_download_outage_is_retried_then_recovers(tmp_path: Path) -> None:
+    fa = FakeArxiv()
+    _paper(fa)
+    fa.fail_downloads = 2
+    with fa.client(tmp_path) as client:
+        fetched = client.fetch_source("2412.08724v2")
+    assert fetched.has_latex
+    assert fa.sleeps == [30.0, 120.0]  # SourcesConfig.unavailable_backoff_s
+
+
+def test_download_outage_exhausts_backoff(tmp_path: Path) -> None:
+    fa = FakeArxiv()
+    _paper(fa)
+    fa.fail_downloads = 3
+    with fa.client(tmp_path) as client, pytest.raises(ArxivUnavailable, match="HTTP 403"):
+        client.fetch_source("2412.08724v2")
+    assert fa.sleeps == [30.0, 120.0]
+
+
+def test_search_outage_is_unavailable_but_bad_request_is_not(tmp_path: Path) -> None:
+    fa = FakeArxiv()
+    _paper(fa)
+    fa.fail_searches = 3
+    with fa.client(tmp_path) as client, pytest.raises(ArxivUnavailable):
+        client.search(["quant-ph"])
+    fa.fail_searches, fa.fail_status = 1, 503
+    with fa.client(tmp_path) as client:
+        assert len(client.search(["quant-ph"])) == 1  # recovered after one wait
+    fa.fail_searches, fa.fail_status = 1, 400
+    fa.sleeps.clear()
+    with fa.client(tmp_path) as client, pytest.raises(ArxivError) as ei:
+        client.search(["quant-ph"])
+    assert not isinstance(ei.value, ArxivUnavailable) and fa.sleeps == []
+
+
+def test_missing_paper_is_not_an_outage(tmp_path: Path) -> None:
+    fa = FakeArxiv()
+    fa.add(make_result("2412.08724v2"))  # metadata, no e-print -> 404
+    with fa.client(tmp_path) as client, pytest.raises(ArxivError) as ei:
+        client.fetch_source("2412.08724v2")
+    assert not isinstance(ei.value, ArxivUnavailable) and fa.sleeps == []

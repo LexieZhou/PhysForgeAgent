@@ -63,6 +63,17 @@ pipeline:
   solver_max_turns: 40
   agent_max_turns: 60
 
+anchors:                   # S1 anchor discovery (deterministic halves of the six checks)
+  min_numbered_equations: 10
+  min_pages: 3
+  allow_pdf: true          # PDF-only papers pass parseable_format, marked downgraded
+  require_published: false # unpublished preprints need a positive veracity judgment
+  search_backend: openalex # openalex (arXiv-indexed works) | arxiv (Atom API)
+  search_max_results: 25
+  max_section_chars: 12000
+  recent_scenarios_k: 20
+  max_judgments_per_candidate: 2
+
 paths:
   runs_dir: runs
   pools_dir: pools

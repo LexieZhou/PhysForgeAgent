@@ -22,9 +22,14 @@ class CheckName(StrEnum):
     SOLVABILITY = "solvability"
 
 
+CheckBasis = Literal["code", "llm", "code+llm"]
+
+
 class CheckResult(Schema):
     passed: bool
     reason: str = Field(min_length=1)
+    # What decided the result: deterministic code, the constructor's judgment, or both.
+    basis: CheckBasis | None = None
 
 
 class AnchorCheck(Schema):

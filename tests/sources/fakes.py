@@ -16,6 +16,12 @@ from physforge.config import SourcesConfig
 from physforge.sources.arxiv import ArxivClient, RateLimiter, split_arxiv_id
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "papers"
+SOURCE_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "sources"
+
+
+def abs_page(arxiv_id: str) -> bytes:
+    """A real arxiv.org/abs page saved on 2026-12-01 (``tests/fixtures/sources``)."""
+    return (SOURCE_FIXTURES / f"abs_{arxiv_id.replace('/', '_')}.html").read_bytes()
 
 
 def make_result(
@@ -57,9 +63,15 @@ class FakeArxiv:
 
     latest: dict[str, arxiv.Result] = field(default_factory=dict)  # base id -> result
     eprints: dict[str, bytes] = field(default_factory=dict)  # versioned id -> bytes
+    abs_pages: dict[str, bytes] = field(default_factory=dict)  # id as requested -> HTML
     pdfs: dict[str, bytes] = field(default_factory=dict)
     searches: list[arxiv.Search] = field(default_factory=list)
     requests: list[str] = field(default_factory=list)
+    # Simulated outages: the next N searches / downloads fail with this HTTP status.
+    fail_status: int = 403
+    fail_searches: int = 0
+    fail_downloads: int = 0
+    sleeps: list[float] = field(default_factory=list)
 
     def add(
         self, result: arxiv.Result, eprint: bytes | None = None, pdf: bytes | None = None
@@ -74,6 +86,9 @@ class FakeArxiv:
 
     def search_fn(self, search: arxiv.Search) -> Iterator[arxiv.Result]:
         self.searches.append(search)
+        if self.fail_searches > 0:
+            self.fail_searches -= 1
+            raise arxiv.HTTPError("https://export.arxiv.org/api/query", 0, self.fail_status)
         if search.id_list:
             for qid in search.id_list:
                 base, version = split_arxiv_id(qid)
@@ -88,7 +103,11 @@ class FakeArxiv:
     def handler(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         self.requests.append(url)
+        if self.fail_downloads > 0:
+            self.fail_downloads -= 1
+            return httpx.Response(self.fail_status)
         for prefix, store in (
+            ("https://arxiv.org/abs/", self.abs_pages),
             ("https://arxiv.org/e-print/", self.eprints),
             ("https://arxiv.org/pdf/", self.pdfs),
         ):
@@ -106,6 +125,7 @@ class FakeArxiv:
             http=httpx.Client(transport=httpx.MockTransport(self.handler)),
             search_fn=self.search_fn,
             limiter=RateLimiter(0),
+            sleep=self.sleeps.append,
         )
 
 

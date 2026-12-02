@@ -66,7 +66,7 @@ Hard rules:
 - **Hand-written agent loop** (`physforge.agent.loop`); no LangGraph / Agent SDK / Stirrup. The solver's tool semantics mirror Stirrup (`code_exec` + `finish`) so a `StirrupSolverBackend` can be added later (see the last Phase in plan.md).
 - **Sandbox**: `physforge.sandbox.Sandbox` interface; default `E2BSandbox` (as in WorkGenesis — a custom template with numpy/scipy/sympy/mpmath etc. preinstalled), plus `DockerSandbox` for local development/offline tests. Both use the same package list `src/physforge/sandbox/image/requirements.txt`. The solver sandbox **must have no network access**. `LocalSandbox` (subprocess + macOS `sandbox-exec`, opt-in via `sandbox.allow_unsafe_local`) has **no isolation besides network** — use it only for our own trusted code in tests, never for solver output in a real run.
   - Grade solver code only in a **fresh** sandbox (never the one the solver worked in), via `physforge.grading.executor`; only function names, answer forms and function-form test inputs may enter the sandbox — never standard answers or expected outputs.
-- **Paper source**: arXiv API search + LaTeX source download (keeps `\label`/`\eqref`/sections, used to verify citations in the reference solution automatically); fall back to PDF → text when no source is available. The pilot uses arXiv only.
+- **Paper source**: arXiv papers only, LaTeX source download (keeps `\label`/`\eqref`/sections, used to verify citations in the reference solution automatically); fall back to PDF → text when no source is available. S1 *finds* candidates through OpenAlex (`anchors.search_backend: openalex`, works indexed in arXiv; `arxiv` = the Atom API) — decided 2026-12-01 after the arXiv API (`export.arxiv.org`) blocked this machine. Metadata, the primary category (subfield check), versions and sources always come from arXiv: Atom API first, the `arxiv.org/abs` page when the API refuses us (`sources.abs_page_fallback`). Source outages (403/429/5xx) raise `SourceUnavailable` → retried with backoff, then the stage fails as an infrastructure error, never as "no anchor".
 - **Storage**: lineage memory in SQLite (`data/lineage.db`); every intermediate artifact of each challenge is written to disk as JSON (see below); pools are directories.
 - **Schemas**: all cross-stage data are Pydantic v2 models (`physforge.schemas`). Structured LLM output must parse into these models; on parse failure, retry with the error message (up to N times, see config).
 - **Prompts**: live in `src/physforge/prompts/*.md` (Jinja2 templates); no long prompts inside Python strings.
@@ -125,6 +125,8 @@ uv run physforge run --subfield quant-ph --n 1        # run one synthesis reques
 uv run physforge resume <request_id>
 uv run physforge grade <challenge.json> <submission.py>   # test the grader on its own
 uv run physforge paper fetch <arxiv_id> --crosscheck  # download + parse a paper, compare eq numbers with its PDF
+uv run physforge discover --subfield quant-ph -c configs/dev.yaml   # S1 only: find one anchor (writes lineage)
+uv run python -m tests.eval_anchors -c configs/default.yaml --backend docker   # S1 live eval, separate lineage DB
 uv run physforge solve <challenge.yaml|json> -c configs/dev.yaml   # S3 + S4 on one challenge (golden ones: tests/fixtures/golden/)
 uv run physforge report runs/<request_id>             # generate a human review report
 uv run physforge export --pool validated --format critpt

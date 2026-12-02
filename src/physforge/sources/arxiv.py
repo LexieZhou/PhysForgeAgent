@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import html
 import io
 import json
 import re
@@ -25,7 +26,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -39,6 +40,7 @@ from physforge.schemas.base import Schema
 
 USER_AGENT = "physforge/0.1 (research-physics challenge synthesis)"
 EPRINT_URL = "https://arxiv.org/e-print/{id}"
+ABS_URL = "https://arxiv.org/abs/{id}"
 PDF_URL = "https://arxiv.org/pdf/{id}"
 
 # Files kept from a source tarball (everything else, e.g. figures, is listed but not written).
@@ -53,6 +55,20 @@ _BASE = re.compile(ARXIV_ID_PATTERN)
 
 class ArxivError(RuntimeError):
     """Download, parse or lookup failure for an arXiv paper."""
+
+
+class SourceUnavailable(RuntimeError):
+    """A paper source (arXiv, OpenAlex) is unreachable or refusing us right now: an
+    infrastructure problem, never a property of one paper."""
+
+
+class ArxivUnavailable(ArxivError, SourceUnavailable):
+    """arXiv itself is unreachable or refusing us (403/429/5xx, network down), as opposed to a
+    problem with one paper. Retried with backoff; callers treat it as an infrastructure error."""
+
+
+# Statuses that say "arXiv is refusing or failing right now", not "this paper has a problem".
+UNAVAILABLE_STATUSES = frozenset({403, 429, 500, 502, 503, 504})
 
 
 def split_arxiv_id(arxiv_id: str) -> tuple[str, int | None]:
@@ -260,6 +276,75 @@ def unpack_eprint(
     return payload
 
 
+_META = re.compile(r'<meta\s+name="(citation_[a-z_]+)"\s+content="([^"]*)"', re.IGNORECASE)
+_CELL = r'<td class="tablecell {cls}[^"]*">(.*?)</td>'
+_TAGS = re.compile(r"<[^>]+>")
+_CATEGORY = re.compile(r"\(([a-z\-]+(?:\.[A-Za-z\-]+)?)\)")
+_VERSION_LINK = re.compile(r"arxiv\.org/abs/[^\"<>]+?v([0-9]+)\"")
+_HISTORY_VERSION = re.compile(
+    r"\[v([0-9]+)\]\s*(?:</a>)?\s*</strong>\s*"
+    r"([A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} \d{4} [0-9:]{8}) UTC"
+)
+
+
+def _cell(page: str, cls: str) -> str | None:
+    m = re.search(_CELL.format(cls=re.escape(cls)), page, re.DOTALL)
+    if m is None:
+        return None
+    text = " ".join(html.unescape(_TAGS.sub(" ", m.group(1))).split())
+    return text or None
+
+
+def _author(name: str) -> str:
+    """``"Pinske, Julien"`` -> ``"Julien Pinske"``."""
+    last, sep, first = name.partition(",")
+    return f"{first.strip()} {last.strip()}" if sep and first.strip() else name.strip()
+
+
+def parse_abs_page(page: str, requested_id: str) -> PaperMeta:
+    """Metadata from an ``arxiv.org/abs/<id>`` page (fallback when the Atom API refuses us).
+
+    Uses the ``citation_*`` meta tags plus the Subjects / Comments / Journal-ref cells and the
+    submission history; the primary category is the ``primary-subject`` span.
+    """
+    base, _ = split_arxiv_id(requested_id)
+    tags: dict[str, list[str]] = {}
+    for name, content in _META.findall(page):
+        tags.setdefault(name.lower(), []).append(html.unescape(content).strip())
+    if tags.get("citation_arxiv_id", [None])[0] != base:
+        raise ArxivError(f"{requested_id}: the abs page is not for this paper")
+    primary_m = re.search(r'<span class="primary-subject">(.*?)</span>', page, re.DOTALL)
+    primary = _CATEGORY.search(primary_m.group(1)) if primary_m else None
+    subjects = _cell(page, "subjects") or ""
+    categories = _CATEGORY.findall(subjects)
+    history = _HISTORY_VERSION.findall(page)
+    this_version = re.search(_CELL.format(cls="arxividv"), page, re.DOTALL)
+    shown = _VERSION_LINK.search(this_version.group(1)) if this_version else None
+    if shown is None and not history:
+        raise ArxivError(f"{requested_id}: no version information on the abs page")
+    version = int(shown.group(1)) if shown else max(int(v) for v, _ in history)
+    dates = {
+        int(v): datetime.strptime(d, "%a, %d %b %Y %H:%M:%S").replace(tzinfo=UTC)
+        for v, d in history
+    }
+    doi_cell = re.search(_CELL.format(cls="doi"), page, re.DOTALL)
+    doi_m = re.search(r'data-doi="([^"]+)"', doi_cell.group(1)) if doi_cell else None
+    return PaperMeta(
+        arxiv_id=base,
+        version=version,
+        title=" ".join(tags.get("citation_title", [""])[0].split()),
+        authors=[_author(a) for a in tags.get("citation_author", [])],
+        abstract=" ".join(tags.get("citation_abstract", [""])[0].split()),
+        primary_category=primary.group(1) if primary else (categories[0] if categories else ""),
+        categories=categories,
+        comment=_cell(page, "comments"),
+        journal_ref=_cell(page, "jref"),
+        doi=doi_m.group(1) if doi_m else None,
+        published=dates.get(1),
+        updated=dates.get(version),
+    )
+
+
 class ArxivClient:
     """Search, metadata, and cached downloads. One instance per process is enough."""
 
@@ -271,6 +356,7 @@ class ArxivClient:
         http: httpx.Client | None = None,
         search_fn: Callable[[arxiv.Search], Iterator[arxiv.Result]] | None = None,
         limiter: RateLimiter | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.config = config or SourcesConfig()
         self.root = Path(cache_dir) / "arxiv"
@@ -282,23 +368,41 @@ class ArxivClient:
         )
         self._search_fn = search_fn
         self._api: arxiv.Client | None = None
+        self._sleep = sleep
+        self._api_down = False  # the Atom API refused us once: use abs pages for metadata
+
+    def _with_backoff[T](self, fn: Callable[[], T]) -> T:
+        """Run ``fn``; on :class:`ArxivUnavailable` wait and retry per ``unavailable_backoff_s``."""
+        delays = list(self.config.unavailable_backoff_s)
+        while True:
+            try:
+                return fn()
+            except ArxivUnavailable:
+                if not delays:
+                    raise
+                self._sleep(delays.pop(0))
 
     # --- metadata / search ---------------------------------------------------------------
 
     def _results(self, search: arxiv.Search) -> Iterator[arxiv.Result]:
         if self._search_fn is not None:
-            self.limiter.wait()
-            yield from self._search_fn(search)
-            return
-        if self._api is None:
-            # Our limiter spaces the first request; the package spaces its own page fetches.
-            self._api = arxiv.Client(
-                page_size=50, delay_seconds=self.config.arxiv_delay_s, num_retries=3
-            )
+            source: Callable[[arxiv.Search], Iterator[arxiv.Result]] = self._search_fn
+        else:
+            if self._api is None:
+                # Our limiter spaces the first request; the package spaces its own page fetches.
+                self._api = arxiv.Client(
+                    page_size=50, delay_seconds=self.config.arxiv_delay_s, num_retries=1
+                )
+            source = self._api.results
         self.limiter.wait()
         try:
-            yield from self._api.results(search)
-        except (arxiv.ArxivError, arxiv.HTTPError, OSError) as e:
+            yield from source(search)
+        except arxiv.HTTPError as e:
+            cls = ArxivUnavailable if e.status in UNAVAILABLE_STATUSES else ArxivError
+            raise cls(f"arXiv API request failed: {e}") from e
+        except OSError as e:  # requests' connection errors subclass OSError
+            raise ArxivUnavailable(f"arXiv API unreachable: {e}") from e
+        except arxiv.ArxivError as e:
             raise ArxivError(f"arXiv API request failed: {e}") from e
 
     def search(
@@ -320,7 +424,7 @@ class ArxivClient:
             max_results=max_results,
             sort_by=crit,
         )
-        return [PaperMeta.from_result(r) for r in self._results(search)]
+        return self._with_backoff(lambda: [PaperMeta.from_result(r) for r in self._results(search)])
 
     def fetch_meta(self, arxiv_id: str) -> PaperMeta:
         """Metadata for a versioned id, or the latest version for a bare id."""
@@ -330,6 +434,20 @@ class ArxivClient:
             if cached.is_file():
                 return PaperMeta.model_validate_json(cached.read_text(encoding="utf-8"))
         query_id = versioned_id(base, version) if version else base
+        if self.config.abs_page_fallback:
+            if not self._api_down:
+                try:  # one try, no backoff: the abs page is a full substitute
+                    return self._meta_from_api(base, query_id)
+                except ArxivUnavailable:
+                    self._api_down = True
+            return self._with_backoff(lambda: self._meta_from_abs(query_id))
+        return self._with_backoff(lambda: self._meta_from_api(base, query_id))
+
+    def _meta_from_abs(self, query_id: str) -> PaperMeta:
+        page = self._get_once(ABS_URL.format(id=query_id)).decode("utf-8", errors="replace")
+        return parse_abs_page(page, query_id)
+
+    def _meta_from_api(self, base: str, query_id: str) -> PaperMeta:
         results = list(self._results(arxiv.Search(id_list=[query_id], max_results=1)))
         if not results:
             raise ArxivError(f"arXiv has no paper {query_id}")
@@ -347,12 +465,17 @@ class ArxivClient:
         return self._dir(base, version) / "meta.json"
 
     def _get(self, url: str) -> bytes:
+        return self._with_backoff(lambda: self._get_once(url))
+
+    def _get_once(self, url: str) -> bytes:
         cap = int(self.config.max_download_mb * 1024 * 1024)
         self.limiter.wait()
         try:
             with self._http.stream("GET", url) as resp:
                 if resp.status_code == 404:
                     raise ArxivError(f"{url}: not found (404)")
+                if resp.status_code in UNAVAILABLE_STATUSES:
+                    raise ArxivUnavailable(f"{url}: arXiv answered HTTP {resp.status_code}")
                 resp.raise_for_status()
                 buf = bytearray()
                 for chunk in resp.iter_bytes():
@@ -360,6 +483,8 @@ class ArxivClient:
                     if len(buf) > cap:
                         raise ArxivError(f"{url}: download exceeds {cap} bytes")
                 return bytes(buf)
+        except httpx.TransportError as e:
+            raise ArxivUnavailable(f"{url}: arXiv unreachable: {e}") from e
         except httpx.HTTPError as e:
             raise ArxivError(f"{url}: download failed: {e}") from e
 

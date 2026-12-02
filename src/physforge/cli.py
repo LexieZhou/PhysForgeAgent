@@ -374,6 +374,113 @@ def paper_fetch(
 
 
 @app.command()
+def discover(
+    subfield: Annotated[str, typer.Option(help="Subfield name from configs/subfields.yaml.")],
+    request_id: Annotated[
+        str | None, typer.Option(help="Request id (default: s1-<time>-<subfield>).")
+    ] = None,
+    out: Annotated[
+        Path | None, typer.Option(help="Run directory (default: <runs_dir>/<request_id>).")
+    ] = None,
+    lineage_db: Annotated[
+        Path | None,
+        typer.Option("--lineage", help="Lineage DB (default: <data_dir>/lineage.db)."),
+    ] = None,
+    record: Annotated[
+        bool, typer.Option(help="Record the chosen anchor and rejections in lineage memory.")
+    ] = True,
+    backend: BackendOpt = None,
+    config: ConfigOpt = None,
+) -> None:
+    """S1 only: find one anchor paper that passes the six checks (constructor model)."""
+    from physforge.memory.lineage import LineageDB
+    from physforge.schemas import SynthesisRequest
+    from physforge.sources.arxiv import ArxivClient, ArxivError
+    from physforge.stages.s1_anchors import default_instruction, discover_anchor, make_searcher
+
+    cfg = _load(config)
+    try:
+        sub = cfg.subfield(subfield)
+    except ConfigError as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=2) from None
+    sb_cfg = _sandbox_cfg(cfg, backend)
+    if sb_cfg.backend == "local":
+        err_console.print("[red]constructor code is untrusted: use docker or e2b[/]")
+        raise typer.Exit(code=2)
+    stamp = utcnow().strftime("%Y%m%dT%H%M%S")
+    rid = request_id or f"s1-{stamp}-{subfield}"
+    run = RunPaths(out or cfg.paths.runs_dir / rid)
+    request = SynthesisRequest(
+        request_id=rid,
+        subfield=subfield,
+        arxiv_categories=sub.arxiv_categories,
+        instruction=default_instruction(subfield),
+        tools=["arxiv_search", "arxiv_fetch", "read_section", "code_exec"],
+    )
+    write_json(run.request, request)
+    budget = BudgetTracker(cfg.budget.max_usd_per_challenge)
+    client = client_for_role(cfg, "constructor", budget=budget, call_log=CallLogger(run.llm_calls))
+
+    def sandbox_factory() -> Sandbox:
+        return create_sandbox(sb_cfg, network=False)
+
+    console.print(f"constructor {client.model}: anchor search for {subfield} -> {run.root}")
+    try:
+        with (
+            ArxivClient(cfg.paths.cache_dir, cfg.sources) as arxiv,
+            LineageDB(lineage_db or cfg.paths.data_dir / "lineage.db") as lineage,
+        ):
+            result = asyncio.run(
+                discover_anchor(
+                    request,
+                    client=client,
+                    arxiv=arxiv,
+                    sandbox_factory=sandbox_factory,
+                    cfg=cfg.anchors,
+                    searcher=make_searcher(cfg.anchors, cfg.sources, arxiv),
+                    description=sub.description,
+                    lineage=lineage,
+                    run=run,
+                    max_attempts=cfg.pipeline.max_search_attempts,
+                    max_turns=cfg.pipeline.agent_max_turns,
+                    write_lineage=record,
+                    code_timeout_s=sb_cfg.timeout_s,
+                )
+            )
+    except BudgetExceeded as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=3) from None
+    except (LLMError, SandboxError, ArxivError) as e:
+        err_console.print(f"[red]anchor discovery failed: {e}[/]")
+        raise typer.Exit(code=2) from None
+    finally:
+        write_json(run.cost, budget.summary())
+
+    d = result.discovery
+    if d.selected is not None:
+        table = Table(title=f"anchor {d.selected.arxiv_id}: {d.selected.title}")
+        for col in ("check", "result", "basis", "reason"):
+            table.add_column(col)
+        for name, r in d.selected.checks.results.items():
+            mark = "[green]PASS[/]" if r.passed else "[red]FAIL[/]"
+            table.add_row(str(name), mark, r.basis or "", r.reason)
+        console.print(table)
+        if d.selected.solvability is not None:
+            console.print(f"solvability target: {d.selected.solvability.target_result}")
+        console.print(f"why: {d.selection_reason}")
+    else:
+        console.print(f"[yellow]no anchor ({d.outcome}): {d.failure_reason}[/]")
+    for c in d.rejected_candidates:
+        console.print(f"  [dim]{c.status} {c.arxiv_id} ({c.stage}): {c.reason[:160]}[/]")
+    console.print(
+        f"attempts {d.attempts}/{d.max_attempts}, turns {d.turns}, cost ${budget.spent:.4f} "
+        f"-> {run.discovery}"
+    )
+    raise typer.Exit(code=0 if result.found else 1)
+
+
+@app.command()
 def report(run_dir: Path) -> None:
     """Generate a human review report for a run."""
     _not_implemented("report", 10)

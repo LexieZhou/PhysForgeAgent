@@ -135,6 +135,34 @@ class SourcesConfig(_Strict):
     max_download_mb: float = Field(default=50.0, gt=0)
     max_extracted_mb: float = Field(default=50.0, gt=0)
     pdf_timeout_s: float = Field(default=120.0, gt=0)
+    # Waits before retrying when arXiv refuses or fails (403/429/5xx, network down); after the
+    # last one the error propagates and the stage fails as an infrastructure error.
+    unavailable_backoff_s: list[float] = Field(default_factory=lambda: [30.0, 120.0])
+    # Metadata from the arxiv.org/abs page when the Atom API (export.arxiv.org) refuses us.
+    abs_page_fallback: bool = True
+    # OpenAlex (paper search for S1). An API key, if any, comes from $OPENALEX_API_KEY.
+    openalex_url: str = "https://api.openalex.org"
+    openalex_delay_s: float = Field(default=0.2, ge=0)
+
+
+class AnchorsConfig(_Strict):
+    """S1 anchor discovery: thresholds for the deterministic halves of the six checks."""
+
+    min_numbered_equations: int = Field(default=10, ge=1, description="substance threshold")
+    min_pages: int = Field(default=3, ge=1, description="substance: shorter papers are rejected")
+    allow_pdf: bool = Field(
+        default=True, description="accept PDF-only papers (parseable_format passes, downgraded)"
+    )
+    require_published: bool = Field(
+        default=False, description="veracity: require a journal-ref or DOI"
+    )
+    # Where S1 searches for candidates. "openalex": OpenAlex works indexed in arXiv (search only;
+    # metadata, categories and sources still come from arXiv). "arxiv": the arXiv Atom API.
+    search_backend: Literal["openalex", "arxiv"] = "openalex"
+    search_max_results: int = Field(default=25, ge=1, le=100)
+    max_section_chars: int = Field(default=12000, ge=1000, description="read_section page size")
+    recent_scenarios_k: int = Field(default=20, ge=0)
+    max_judgments_per_candidate: int = Field(default=2, ge=1)
 
 
 class PathsConfig(_Strict):
@@ -168,6 +196,7 @@ class Config(_Strict):
     sandbox: SandboxConfig = SandboxConfig()
     pipeline: PipelineConfig = PipelineConfig()
     sources: SourcesConfig = SourcesConfig()
+    anchors: AnchorsConfig = AnchorsConfig()
     paths: PathsConfig = PathsConfig()
     subfields: dict[str, SubfieldConfig] = Field(default_factory=dict)
 

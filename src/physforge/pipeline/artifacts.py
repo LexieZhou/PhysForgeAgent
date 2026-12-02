@@ -94,6 +94,23 @@ class RunPaths:
     def cost(self) -> Path:
         return self.root / "cost.json"
 
+    @property
+    def anchors_dir(self) -> Path:
+        return self.root / "anchors"
+
+    @property
+    def discovery(self) -> Path:
+        """S1 record: outcome, selected candidate, rejected candidates, search log."""
+        return self.anchors_dir / "discovery.json"
+
+    @property
+    def discovery_trajectory(self) -> Path:
+        return self.anchors_dir / "discovery.trajectory.jsonl"
+
+    def anchor_dir(self, arxiv_id: str) -> AnchorPaths:
+        """``anchors/<base arxiv id>/`` (``/`` in old-style ids becomes ``_``)."""
+        return AnchorPaths(self.anchors_dir / arxiv_id.replace("/", "_"))
+
     def challenge_dir(self, challenge_id: str) -> Path:
         return self.root / f"challenge_{challenge_id}"
 
@@ -102,6 +119,29 @@ class RunPaths:
 
     def final(self, challenge_id: str) -> Path:
         return self.challenge_dir(challenge_id) / "final.json"
+
+
+@dataclass(frozen=True)
+class AnchorPaths:
+    """``runs/<request_id>/anchors/<arxiv_id>/``."""
+
+    dir: Path
+
+    @property
+    def source(self) -> Path:
+        return self.dir / "source"
+
+    @property
+    def parsed(self) -> Path:
+        return self.dir / "parsed.json"
+
+    @property
+    def checks(self) -> Path:
+        return self.dir / "checks.json"
+
+    @property
+    def anchor(self) -> Path:
+        return self.dir / "anchor.json"
 
 
 @dataclass(frozen=True)

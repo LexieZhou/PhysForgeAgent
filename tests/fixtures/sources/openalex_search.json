@@ -1,0 +1,2721 @@
+{
+    "meta": {
+        "notice": "No API key, so this request shares one free daily budget ($0.10) with everyone on your network's IP address. Get a free key with its own $1/day at https://openalex.org/settings/api and add api_key=YOUR_KEY to your requests. An AI agent can get one for its user in one call: POST https://api.openalex.org/api-keys with {\"email\": \"<your user's email>\"}; we email them a link, and the key works once they click it. Docs for agents: https://help.openalex.org/llms.txt",
+        "count": 2423,
+        "db_response_time_ms": 43,
+        "page": 1,
+        "per_page": 5,
+        "groups_count": null,
+        "x_query": {
+            "oql": "get works with (separability Lindblad entanglement) in the title, abstract, or full text where indexed in is [arXiv](arxiv)",
+            "x_new_oql": "get works with (separability Lindblad entanglement) in the title, abstract, or full text where indexed in is [arXiv](arxiv)",
+            "oqo": {
+                "get_rows": "works",
+                "filter_rows": [
+                    {
+                        "column_id": "fulltext.search",
+                        "value": "separability Lindblad entanglement",
+                        "operator": "has"
+                    },
+                    {
+                        "column_id": "indexed_in",
+                        "value": "arxiv"
+                    }
+                ]
+            },
+            "url": "/works?filter=fulltext.search:separability Lindblad entanglement,indexed_in:arxiv&per_page=5",
+            "order": "best matches first",
+            "order_default": true
+        },
+        "cost_usd": 0.001
+    },
+    "results": [
+        {
+            "id": "https://openalex.org/W4417214148",
+            "doi": "https://doi.org/10.1103/kd3b-bfxq",
+            "display_name": "Separability Lindblad equation for dynamical open-system entanglement",
+            "publication_date": "2026-01-16",
+            "authorships": [
+                {
+                    "author_position": "first",
+                    "author": {
+                        "id": "https://openalex.org/A5041565526",
+                        "display_name": "Julien Pinske",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-0954-6013",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-0954-6013"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I124055696",
+                            "display_name": "University of Copenhagen",
+                            "ror": "https://ror.org/035b05819",
+                            "country_code": "DK",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I124055696"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DK"
+                    ],
+                    "is_corresponding": true,
+                    "contributor_roles": [],
+                    "raw_author_name": "Julien Pinske",
+                    "raw_affiliation_strings": [
+                        "Niels Bohr Institute, University of Copenhagen, Blegdamsvej 17, DK-2100 Copenhagen, Denmark"
+                    ],
+                    "raw_orcid": "https://orcid.org/0000-0002-0954-6013",
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Niels Bohr Institute, University of Copenhagen, Blegdamsvej 17, DK-2100 Copenhagen, Denmark",
+                            "institution_ids": [
+                                "https://openalex.org/I124055696"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "middle",
+                    "author": {
+                        "id": "https://openalex.org/A5058995819",
+                        "display_name": "Laura Ares",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-2804-6241",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-2804-6241"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I206945453",
+                            "display_name": "Paderborn University",
+                            "ror": "https://ror.org/058kzsd48",
+                            "country_code": "DE",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DE"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "Laura Ares",
+                    "raw_affiliation_strings": [
+                        "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany"
+                    ],
+                    "raw_orcid": "https://orcid.org/0000-0002-2804-6241",
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany",
+                            "institution_ids": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "middle",
+                    "author": {
+                        "id": "https://openalex.org/A5136002201",
+                        "display_name": "Benjamin Hinrichs",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0001-9074-1205",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0001-9074-1205"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I206945453",
+                            "display_name": "Paderborn University",
+                            "ror": "https://ror.org/058kzsd48",
+                            "country_code": "DE",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DE"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "Benjamin Hinrichs",
+                    "raw_affiliation_strings": [
+                        "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany"
+                    ],
+                    "raw_orcid": "https://orcid.org/0000-0001-9074-1205",
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany",
+                            "institution_ids": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "middle",
+                    "author": {
+                        "id": "https://openalex.org/A5065730561",
+                        "display_name": "Martin Kolb",
+                        "type": null,
+                        "orcid": "https://orcid.org/0009-0008-1152-421X",
+                        "observed_orcids": [
+                            "https://orcid.org/0009-0008-1152-421X"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I206945453",
+                            "display_name": "Paderborn University",
+                            "ror": "https://ror.org/058kzsd48",
+                            "country_code": "DE",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DE"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "Martin Kolb",
+                    "raw_affiliation_strings": [
+                        "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany"
+                    ],
+                    "raw_orcid": "https://orcid.org/0009-0008-1152-421X",
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany",
+                            "institution_ids": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "last",
+                    "author": {
+                        "id": "https://openalex.org/A5048132618",
+                        "display_name": "Jan Sperling",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-5844-3205",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-5844-3205"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I206945453",
+                            "display_name": "Paderborn University",
+                            "ror": "https://ror.org/058kzsd48",
+                            "country_code": "DE",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DE"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "Jan Sperling",
+                    "raw_affiliation_strings": [
+                        "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany"
+                    ],
+                    "raw_orcid": "https://orcid.org/0000-0002-5844-3205",
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institute for Photonic Quantum Systems, Paderborn University, Warburger Stra\u00dfe 100, 33098 Paderborn, Germany",
+                            "institution_ids": [
+                                "https://openalex.org/I206945453"
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "abstract_inverted_index": {
+                "The": [
+                    0
+                ],
+                "authors": [
+                    1
+                ],
+                "devise": [
+                    2
+                ],
+                "a": [
+                    3,
+                    26
+                ],
+                "nonlinear": [
+                    4
+                ],
+                "quantum": [
+                    5,
+                    14,
+                    39
+                ],
+                "master": [
+                    6
+                ],
+                "equation": [
+                    7
+                ],
+                "that": [
+                    8
+                ],
+                "identifies": [
+                    9
+                ],
+                "dynamical": [
+                    10,
+                    36
+                ],
+                "entanglement": [
+                    11
+                ],
+                "in": [
+                    12
+                ],
+                "open": [
+                    13
+                ],
+                "systems.": [
+                    15
+                ],
+                "Similar": [
+                    16
+                ],
+                "to": [
+                    17,
+                    31
+                ],
+                "the": [
+                    18,
+                    35
+                ],
+                "classical": [
+                    19
+                ],
+                "motion": [
+                    20
+                ],
+                "of": [
+                    21,
+                    38
+                ],
+                "particles": [
+                    22
+                ],
+                "being": [
+                    23
+                ],
+                "constrained": [
+                    24
+                ],
+                "by": [
+                    25
+                ],
+                "surface,": [
+                    27
+                ],
+                "qubits": [
+                    28
+                ],
+                "are": [
+                    29
+                ],
+                "forced": [
+                    30
+                ],
+                "remain": [
+                    32
+                ],
+                "separable,": [
+                    33
+                ],
+                "revealing": [
+                    34
+                ],
+                "nature": [
+                    37
+                ],
+                "entanglement.": [
+                    40
+                ]
+            },
+            "ids": {
+                "openalex": "https://openalex.org/W4417214148",
+                "doi": "https://doi.org/10.1103/kd3b-bfxq",
+                "arxiv": "https://arxiv.org/abs/2412.08724"
+            },
+            "primary_location": {
+                "id": "doi:10.1103/kd3b-bfxq",
+                "doi": "https://doi.org/10.1103/kd3b-bfxq",
+                "is_oa": false,
+                "landing_page_url": "https://doi.org/10.1103/kd3b-bfxq",
+                "pdf_url": null,
+                "source": {
+                    "id": "https://openalex.org/S164566984",
+                    "display_name": "Physical Review A",
+                    "issn_l": "0556-2791",
+                    "issn": [
+                        "0556-2791",
+                        "1050-2947",
+                        "1094-1622",
+                        "1538-4446",
+                        "2469-9926",
+                        "2469-9934",
+                        "2469-9942"
+                    ],
+                    "is_oa": false,
+                    "is_in_doaj": false,
+                    "is_core": true,
+                    "listed_in": [
+                        "anvur-scientific",
+                        "cwts-core",
+                        "dongbi-a",
+                        "jufo-2",
+                        "ki-jl-1",
+                        "norway-2",
+                        "poland-100",
+                        "poland-70",
+                        "russia-white-list-1",
+                        "vabb-shw"
+                    ],
+                    "host_organization": "https://openalex.org/P4310320261",
+                    "host_organization_name": "American Physical Society",
+                    "host_organization_lineage": [
+                        "https://openalex.org/P4310320261"
+                    ],
+                    "host_organization_lineage_names": [
+                        "American Physical Society"
+                    ],
+                    "type": "journal"
+                },
+                "license": null,
+                "license_id": null,
+                "version": "publishedVersion",
+                "is_accepted": true,
+                "is_published": true,
+                "raw_source_name": "Physical Review A",
+                "raw_type": "journal-article"
+            },
+            "type": "article",
+            "cited_by_count": 8,
+            "primary_topic": {
+                "id": "https://openalex.org/T10020",
+                "display_name": "Quantum Information and Cryptography",
+                "score": 0.7651000022888184,
+                "subfield": {
+                    "id": "https://openalex.org/subfields/3107",
+                    "display_name": "Atomic and Molecular Physics, and Optics"
+                },
+                "field": {
+                    "id": "https://openalex.org/fields/31",
+                    "display_name": "Physics and Astronomy"
+                },
+                "domain": {
+                    "id": "https://openalex.org/domains/3",
+                    "display_name": "Physical Sciences"
+                }
+            },
+            "indexed_in": [
+                "arxiv",
+                "crossref",
+                "datacite"
+            ]
+        },
+        {
+            "id": "https://openalex.org/W2089508957",
+            "doi": "https://doi.org/10.1103/physreva.71.032350",
+            "display_name": "Entanglement properties of multipartite entangled states under the influence of decoherence",
+            "publication_date": "2005-03-30",
+            "authorships": [
+                {
+                    "author_position": "first",
+                    "author": {
+                        "id": "https://openalex.org/A5020781042",
+                        "display_name": "M. Hein",
+                        "type": null,
+                        "orcid": null,
+                        "observed_orcids": []
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I190249584",
+                            "display_name": "Universit\u00e4t Innsbruck",
+                            "ror": "https://ror.org/054pv6659",
+                            "country_code": "AT",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I190249584"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "AT"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "M. Hein",
+                    "raw_affiliation_strings": [
+                        "Institut f\u00fcr Theoretische Physik, Universit\u00e4t Innsbruck, A-6020 Innsbruck, Austria"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institut f\u00fcr Theoretische Physik, Universit\u00e4t Innsbruck, A-6020 Innsbruck, Austria",
+                            "institution_ids": [
+                                "https://openalex.org/I190249584"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "middle",
+                    "author": {
+                        "id": "https://openalex.org/A5084461251",
+                        "display_name": "Wolfgang D\u00fcr",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-0234-7425",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-0234-7425"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I190249584",
+                            "display_name": "Universit\u00e4t Innsbruck",
+                            "ror": "https://ror.org/054pv6659",
+                            "country_code": "AT",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I190249584"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "AT"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "W. D\u00fcr",
+                    "raw_affiliation_strings": [
+                        "Institut f\u00fcr Theoretische Physik, Universit\u00e4t Innsbruck, A-6020 Innsbruck, Austria"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institut f\u00fcr Theoretische Physik, Universit\u00e4t Innsbruck, A-6020 Innsbruck, Austria",
+                            "institution_ids": [
+                                "https://openalex.org/I190249584"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "last",
+                    "author": {
+                        "id": "https://openalex.org/A5009007803",
+                        "display_name": "Hans J. Briegel",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-9065-1565",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-9065-1565"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I138211613",
+                            "display_name": "Austrian Academy of Sciences",
+                            "ror": "https://ror.org/03anc3s24",
+                            "country_code": "AT",
+                            "type": "government",
+                            "lineage": [
+                                "https://openalex.org/I138211613"
+                            ]
+                        },
+                        {
+                            "id": "https://openalex.org/I190249584",
+                            "display_name": "Universit\u00e4t Innsbruck",
+                            "ror": "https://ror.org/054pv6659",
+                            "country_code": "AT",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I190249584"
+                            ]
+                        },
+                        {
+                            "id": "https://openalex.org/I3132079568",
+                            "display_name": "Institute for Quantum Optics and Quantum Information Innsbruck",
+                            "ror": "https://ror.org/056hzt889",
+                            "country_code": "AT",
+                            "type": "facility",
+                            "lineage": [
+                                "https://openalex.org/I138211613",
+                                "https://openalex.org/I3132079568"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "AT"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "H.-J. Briegel",
+                    "raw_affiliation_strings": [
+                        "Institut f\u00fcr Quantenoptik und Quanteninformation, \u00d6sterreichische Akademie der Wissenschaften, A-6020 Innsbruck, Austria",
+                        "Institut f\u00fcr Theoretische Physik, Universit\u00e4t Innsbruck, A-6020 Innsbruck, Austria"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institut f\u00fcr Quantenoptik und Quanteninformation, \u00d6sterreichische Akademie der Wissenschaften, A-6020 Innsbruck, Austria",
+                            "institution_ids": [
+                                "https://openalex.org/I138211613",
+                                "https://openalex.org/I3132079568"
+                            ]
+                        },
+                        {
+                            "raw_affiliation_string": "Institut f\u00fcr Theoretische Physik, Universit\u00e4t Innsbruck, A-6020 Innsbruck, Austria",
+                            "institution_ids": [
+                                "https://openalex.org/I190249584"
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "abstract_inverted_index": {
+                "We": [
+                    0,
+                    12,
+                    53,
+                    234
+                ],
+                "investigate": [
+                    1,
+                    264,
+                    283
+                ],
+                "entanglement": [
+                    2,
+                    19,
+                    106,
+                    188,
+                    237,
+                    257,
+                    268,
+                    331
+                ],
+                "properties": [
+                    3
+                ],
+                "of": [
+                    4,
+                    10,
+                    17,
+                    30,
+                    37,
+                    49,
+                    61,
+                    79,
+                    91,
+                    104,
+                    128,
+                    180,
+                    219,
+                    241,
+                    253,
+                    256,
+                    267,
+                    275,
+                    278,
+                    286,
+                    308,
+                    326,
+                    330,
+                    334,
+                    342
+                ],
+                "multipartite": [
+                    5
+                ],
+                "states": [
+                    6,
+                    25,
+                    42,
+                    148,
+                    226,
+                    290,
+                    327
+                ],
+                "under": [
+                    7,
+                    269
+                ],
+                "the": [
+                    8,
+                    15,
+                    28,
+                    31,
+                    50,
+                    62,
+                    102,
+                    110,
+                    126,
+                    171,
+                    174,
+                    178,
+                    185,
+                    191,
+                    198,
+                    217,
+                    220,
+                    245,
+                    251,
+                    254,
+                    265,
+                    273,
+                    284,
+                    301,
+                    312,
+                    340,
+                    343
+                ],
+                "influence": [
+                    9
+                ],
+                "decoherence.": [
+                    11
+                ],
+                "show": [
+                    13,
+                    54,
+                    292
+                ],
+                "that": [
+                    14,
+                    55,
+                    147,
+                    293
+                ],
+                "lifetime": [
+                    16,
+                    46,
+                    103,
+                    127,
+                    285,
+                    329
+                ],
+                "(distillable)": [
+                    18
+                ],
+                "for": [
+                    20,
+                    34,
+                    71,
+                    101,
+                    223
+                ],
+                "Greenberger-Horne-Zeilinger": [
+                    21
+                ],
+                "(GHZ)": [
+                    22
+                ],
+                "-type": [
+                    23
+                ],
+                "superposition": [
+                    24,
+                    289
+                ],
+                "decreases": [
+                    26
+                ],
+                "with": [
+                    27,
+                    43,
+                    76,
+                    201,
+                    258,
+                    339
+                ],
+                "size": [
+                    29,
+                    341
+                ],
+                "system,": [
+                    32
+                ],
+                "while": [
+                    33,
+                    140
+                ],
+                "a": [
+                    35,
+                    136,
+                    160,
+                    181,
+                    213,
+                    231
+                ],
+                "class": [
+                    36
+                ],
+                "other": [
+                    38
+                ],
+                "states---namely,": [
+                    39
+                ],
+                "all": [
+                    40,
+                    72,
+                    116,
+                    224
+                ],
+                "graph": [
+                    41,
+                    117
+                ],
+                "constant": [
+                    44
+                ],
+                "degree---the": [
+                    45
+                ],
+                "is": [
+                    47,
+                    133,
+                    164
+                ],
+                "independent": [
+                    48,
+                    60,
+                    82
+                ],
+                "system": [
+                    51,
+                    303
+                ],
+                "size.": [
+                    52
+                ],
+                "these": [
+                    56
+                ],
+                "results": [
+                    57
+                ],
+                "are": [
+                    58,
+                    67,
+                    143,
+                    228
+                ],
+                "largely": [
+                    59
+                ],
+                "specific": [
+                    63,
+                    137
+                ],
+                "decoherence": [
+                    64,
+                    151,
+                    175
+                ],
+                "model": [
+                    65
+                ],
+                "and": [
+                    66,
+                    107,
+                    122,
+                    196,
+                    243,
+                    271,
+                    291,
+                    324
+                ],
+                "in": [
+                    68,
+                    152,
+                    230,
+                    272,
+                    300,
+                    336
+                ],
+                "particular": [
+                    69
+                ],
+                "valid": [
+                    70
+                ],
+                "models": [
+                    73
+                ],
+                "which": [
+                    74,
+                    227,
+                    304
+                ],
+                "deal": [
+                    75
+                ],
+                "individual": [
+                    77
+                ],
+                "couplings": [
+                    78
+                ],
+                "particles": [
+                    80,
+                    242,
+                    279
+                ],
+                "to": [
+                    81,
+                    203,
+                    215,
+                    263
+                ],
+                "environments,": [
+                    83
+                ],
+                "described": [
+                    84
+                ],
+                "by": [
+                    85,
+                    145
+                ],
+                "some": [
+                    86
+                ],
+                "quantum": [
+                    87,
+                    288,
+                    321
+                ],
+                "optical": [
+                    88
+                ],
+                "master": [
+                    89
+                ],
+                "equation": [
+                    90
+                ],
+                "Lindblad": [
+                    92
+                ],
+                "form.": [
+                    93
+                ],
+                "For": [
+                    94,
+                    115
+                ],
+                "GHZ": [
+                    95
+                ],
+                "states,": [
+                    96,
+                    118
+                ],
+                "we": [
+                    97,
+                    119,
+                    211,
+                    282
+                ],
+                "derive": [
+                    98,
+                    120
+                ],
+                "analytic": [
+                    99
+                ],
+                "expressions": [
+                    100
+                ],
+                "distillable": [
+                    105
+                ],
+                "determine": [
+                    108,
+                    244
+                ],
+                "when": [
+                    109
+                ],
+                "state": [
+                    111,
+                    193
+                ],
+                "becomes": [
+                    112,
+                    187,
+                    194,
+                    206
+                ],
+                "fully": [
+                    113
+                ],
+                "separable.": [
+                    114
+                ],
+                "lower": [
+                    121,
+                    131
+                ],
+                "upper": [
+                    123,
+                    141
+                ],
+                "bounds": [
+                    124,
+                    142
+                ],
+                "on": [
+                    125,
+                    135,
+                    184,
+                    320
+                ],
+                "entanglement.": [
+                    129
+                ],
+                "The": [
+                    130
+                ],
+                "bound": [
+                    132
+                ],
+                "based": [
+                    134
+                ],
+                "distillation": [
+                    138
+                ],
+                "protocol,": [
+                    139
+                ],
+                "obtained": [
+                    144
+                ],
+                "showing": [
+                    146
+                ],
+                "resulting": [
+                    149,
+                    192
+                ],
+                "from": [
+                    150
+                ],
+                "general": [
+                    153
+                ],
+                "become": [
+                    154
+                ],
+                "nondistillable": [
+                    155
+                ],
+                "or": [
+                    156
+                ],
+                "even": [
+                    157
+                ],
+                "separable": [
+                    158
+                ],
+                "after": [
+                    159
+                ],
+                "finite": [
+                    161
+                ],
+                "time.": [
+                    162,
+                    259,
+                    314
+                ],
+                "This": [
+                    163,
+                    260,
+                    315
+                ],
+                "done": [
+                    165
+                ],
+                "using": [
+                    166
+                ],
+                "different": [
+                    167,
+                    239
+                ],
+                "methods,": [
+                    168
+                ],
+                "namely,": [
+                    169
+                ],
+                "(i)": [
+                    170
+                ],
+                "map": [
+                    172
+                ],
+                "describing": [
+                    173
+                ],
+                "process": [
+                    176
+                ],
+                "(e.g.,": [
+                    177
+                ],
+                "action": [
+                    179
+                ],
+                "thermal": [
+                    182
+                ],
+                "bath": [
+                    183
+                ],
+                "system)": [
+                    186
+                ],
+                "breaking,": [
+                    189
+                ],
+                "(ii)": [
+                    190
+                ],
+                "separable,": [
+                    195
+                ],
+                "(iii)": [
+                    197
+                ],
+                "partial": [
+                    199,
+                    221
+                ],
+                "transposition": [
+                    200,
+                    222
+                ],
+                "respect": [
+                    202
+                ],
+                "certain": [
+                    204
+                ],
+                "partitions": [
+                    205
+                ],
+                "positive.": [
+                    207
+                ],
+                "To": [
+                    208
+                ],
+                "this": [
+                    209
+                ],
+                "aim,": [
+                    210
+                ],
+                "establish": [
+                    212
+                ],
+                "method": [
+                    214
+                ],
+                "calculate": [
+                    216
+                ],
+                "spectrum": [
+                    218
+                ],
+                "mixed": [
+                    225
+                ],
+                "diagonal": [
+                    229
+                ],
+                "graph-state": [
+                    232
+                ],
+                "basis.": [
+                    233
+                ],
+                "also": [
+                    235
+                ],
+                "consider": [
+                    236
+                ],
+                "between": [
+                    238
+                ],
+                "groups": [
+                    240,
+                    333
+                ],
+                "corresponding": [
+                    246
+                ],
+                "lifetimes": [
+                    247
+                ],
+                "as": [
+                    248,
+                    250
+                ],
+                "well": [
+                    249
+                ],
+                "change": [
+                    252
+                ],
+                "kind": [
+                    255
+                ],
+                "enables": [
+                    261
+                ],
+                "us": [
+                    262
+                ],
+                "behavior": [
+                    266
+                ],
+                "rescaling": [
+                    270
+                ],
+                "limit": [
+                    274
+                ],
+                "large": [
+                    276
+                ],
+                "number": [
+                    277
+                ],
+                "$N\\ensuremath{\\rightarrow}\\mathrm{\\ensuremath{\\infty}}$.": [
+                    280
+                ],
+                "Finally": [
+                    281
+                ],
+                "encoded": [
+                    287,
+                    302
+                ],
+                "one": [
+                    294
+                ],
+                "can": [
+                    295,
+                    305
+                ],
+                "define": [
+                    296
+                ],
+                "an": [
+                    297,
+                    317
+                ],
+                "effective": [
+                    298
+                ],
+                "time": [
+                    299
+                ],
+                "be": [
+                    306
+                ],
+                "orders": [
+                    307
+                ],
+                "magnitude": [
+                    309
+                ],
+                "smaller": [
+                    310
+                ],
+                "than": [
+                    311
+                ],
+                "physical": [
+                    313
+                ],
+                "provides": [
+                    316
+                ],
+                "alternative": [
+                    318
+                ],
+                "view": [
+                    319
+                ],
+                "error": [
+                    322
+                ],
+                "correction": [
+                    323
+                ],
+                "examples": [
+                    325
+                ],
+                "whose": [
+                    328
+                ],
+                "(between": [
+                    332
+                ],
+                "particles)": [
+                    335
+                ],
+                "fact": [
+                    337
+                ],
+                "increases": [
+                    338
+                ],
+                "system.": [
+                    344
+                ]
+            },
+            "ids": {
+                "openalex": "https://openalex.org/W2089508957",
+                "doi": "https://doi.org/10.1103/physreva.71.032350",
+                "mag": "2089508957",
+                "arxiv": "https://arxiv.org/abs/quant-ph/0408165"
+            },
+            "primary_location": {
+                "id": "doi:10.1103/physreva.71.032350",
+                "doi": "https://doi.org/10.1103/physreva.71.032350",
+                "is_oa": false,
+                "landing_page_url": "https://doi.org/10.1103/physreva.71.032350",
+                "pdf_url": null,
+                "source": {
+                    "id": "https://openalex.org/S164566984",
+                    "display_name": "Physical Review A",
+                    "issn_l": "0556-2791",
+                    "issn": [
+                        "0556-2791",
+                        "1050-2947",
+                        "1094-1622",
+                        "1538-4446",
+                        "2469-9926",
+                        "2469-9934",
+                        "2469-9942"
+                    ],
+                    "is_oa": false,
+                    "is_in_doaj": false,
+                    "is_core": true,
+                    "listed_in": [
+                        "anvur-scientific",
+                        "cwts-core",
+                        "dongbi-a",
+                        "jufo-2",
+                        "ki-jl-1",
+                        "norway-2",
+                        "poland-100",
+                        "poland-70",
+                        "russia-white-list-1",
+                        "vabb-shw"
+                    ],
+                    "host_organization": "https://openalex.org/P4310320261",
+                    "host_organization_name": "American Physical Society",
+                    "host_organization_lineage": [
+                        "https://openalex.org/P4310320261"
+                    ],
+                    "host_organization_lineage_names": [
+                        "American Physical Society"
+                    ],
+                    "type": "journal"
+                },
+                "license": null,
+                "license_id": null,
+                "version": "publishedVersion",
+                "is_accepted": true,
+                "is_published": true,
+                "raw_source_name": "Physical Review A",
+                "raw_type": "journal-article"
+            },
+            "type": "article",
+            "cited_by_count": 202,
+            "primary_topic": {
+                "id": "https://openalex.org/T10020",
+                "display_name": "Quantum Information and Cryptography",
+                "score": 0.9775000214576721,
+                "subfield": {
+                    "id": "https://openalex.org/subfields/3107",
+                    "display_name": "Atomic and Molecular Physics, and Optics"
+                },
+                "field": {
+                    "id": "https://openalex.org/fields/31",
+                    "display_name": "Physics and Astronomy"
+                },
+                "domain": {
+                    "id": "https://openalex.org/domains/3",
+                    "display_name": "Physical Sciences"
+                }
+            },
+            "indexed_in": [
+                "arxiv",
+                "crossref",
+                "datacite"
+            ]
+        },
+        {
+            "id": "https://openalex.org/W1998069904",
+            "doi": "https://doi.org/10.1103/physreva.63.022116",
+            "display_name": "Decoherence, correlation, and entanglement in a pair of coupled quantum dissipative oscillators",
+            "publication_date": "2001-01-18",
+            "authorships": [
+                {
+                    "author_position": "first",
+                    "author": {
+                        "id": "https://openalex.org/A5042431022",
+                        "display_name": "A. K. Rajagopal",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-3589-8776",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-3589-8776"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I1288214837",
+                            "display_name": "United States Naval Research Laboratory",
+                            "ror": "https://ror.org/04d23a975",
+                            "country_code": "US",
+                            "type": "facility",
+                            "lineage": [
+                                "https://openalex.org/I1288214837",
+                                "https://openalex.org/I1330347796",
+                                "https://openalex.org/I175003984",
+                                "https://openalex.org/I3130687028"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "US"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "A. K. Rajagopal",
+                    "raw_affiliation_strings": [
+                        "Naval Research Laboratory, Washington, D.C. 20375-5320"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Naval Research Laboratory, Washington, D.C. 20375-5320",
+                            "institution_ids": [
+                                "https://openalex.org/I1288214837"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "last",
+                    "author": {
+                        "id": "https://openalex.org/A5063321345",
+                        "display_name": "R. W. Rendell",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-7143-1241",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-7143-1241"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I1288214837",
+                            "display_name": "United States Naval Research Laboratory",
+                            "ror": "https://ror.org/04d23a975",
+                            "country_code": "US",
+                            "type": "facility",
+                            "lineage": [
+                                "https://openalex.org/I1288214837",
+                                "https://openalex.org/I1330347796",
+                                "https://openalex.org/I175003984",
+                                "https://openalex.org/I3130687028"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "US"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "R. W. Rendell",
+                    "raw_affiliation_strings": [
+                        "Naval Research Laboratory, Washington, D.C. 20375-5320"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Naval Research Laboratory, Washington, D.C. 20375-5320",
+                            "institution_ids": [
+                                "https://openalex.org/I1288214837"
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "abstract_inverted_index": {
+                "A": [
+                    0
+                ],
+                "pair": [
+                    1
+                ],
+                "of": [
+                    2,
+                    30,
+                    34,
+                    61,
+                    74,
+                    78,
+                    85,
+                    115,
+                    121,
+                    140,
+                    145
+                ],
+                "coupled": [
+                    3
+                ],
+                "quantum": [
+                    4,
+                    35,
+                    56
+                ],
+                "dissipative": [
+                    5
+                ],
+                "oscillators,": [
+                    6
+                ],
+                "serving": [
+                    7
+                ],
+                "as": [
+                    8,
+                    71,
+                    125,
+                    135
+                ],
+                "a": [
+                    9,
+                    12,
+                    54,
+                    72
+                ],
+                "model": [
+                    10
+                ],
+                "for": [
+                    11,
+                    108
+                ],
+                "nanosystem,": [
+                    13
+                ],
+                "is": [
+                    14,
+                    24,
+                    88
+                ],
+                "described": [
+                    15
+                ],
+                "here": [
+                    16
+                ],
+                "by": [
+                    17
+                ],
+                "the": [
+                    18,
+                    28,
+                    42,
+                    59,
+                    75,
+                    79,
+                    90,
+                    119,
+                    122,
+                    137
+                ],
+                "Lindblad": [
+                    19,
+                    80,
+                    123
+                ],
+                "equation.": [
+                    20,
+                    81
+                ],
+                "Its": [
+                    21
+                ],
+                "dynamic": [
+                    22
+                ],
+                "evolution": [
+                    23
+                ],
+                "shown": [
+                    25
+                ],
+                "to": [
+                    26,
+                    45,
+                    136
+                ],
+                "exhibit": [
+                    27,
+                    95,
+                    113
+                ],
+                "features": [
+                    29,
+                    127
+                ],
+                "decoherence": [
+                    31
+                ],
+                "(spatial": [
+                    32,
+                    38
+                ],
+                "extent": [
+                    33
+                ],
+                "behavior),": [
+                    36
+                ],
+                "correlation": [
+                    37
+                ],
+                "scale": [
+                    39
+                ],
+                "over": [
+                    40
+                ],
+                "which": [
+                    41
+                ],
+                "system": [
+                    43
+                ],
+                "localizes": [
+                    44
+                ],
+                "its": [
+                    46,
+                    65
+                ],
+                "physical": [
+                    47
+                ],
+                "dimensions),": [
+                    48
+                ],
+                "and": [
+                    49,
+                    111,
+                    143
+                ],
+                "mixed-state": [
+                    50,
+                    91
+                ],
+                "entanglement": [
+                    51,
+                    93
+                ],
+                "(or": [
+                    52
+                ],
+                "inseparability,": [
+                    53
+                ],
+                "special": [
+                    55
+                ],
+                "feature": [
+                    57,
+                    84
+                ],
+                "in": [
+                    58,
+                    68,
+                    97,
+                    128
+                ],
+                "case": [
+                    60
+                ],
+                "pure": [
+                    62
+                ],
+                "states": [
+                    63
+                ],
+                "making": [
+                    64
+                ],
+                "appearance": [
+                    66
+                ],
+                "first": [
+                    67
+                ],
+                "bipartite": [
+                    69
+                ],
+                "systems)": [
+                    70
+                ],
+                "function": [
+                    73
+                ],
+                "coupling": [
+                    76
+                ],
+                "constants": [
+                    77
+                ],
+                "One": [
+                    82
+                ],
+                "interesting": [
+                    83
+                ],
+                "this": [
+                    86
+                ],
+                "calculation": [
+                    87
+                ],
+                "that": [
+                    89
+                ],
+                "separable": [
+                    92,
+                    116
+                ],
+                "may": [
+                    94,
+                    112
+                ],
+                "revivals": [
+                    96
+                ],
+                "time.": [
+                    98
+                ],
+                "An": [
+                    99
+                ],
+                "initially": [
+                    100
+                ],
+                "inseparable": [
+                    101
+                ],
+                "entangled": [
+                    102
+                ],
+                "state": [
+                    103
+                ],
+                "need": [
+                    104
+                ],
+                "not": [
+                    105
+                ],
+                "remain": [
+                    106
+                ],
+                "so": [
+                    107
+                ],
+                "all": [
+                    109
+                ],
+                "time": [
+                    110
+                ],
+                "regions": [
+                    114
+                ],
+                "entanglement.": [
+                    117,
+                    146
+                ],
+                "Interpreting": [
+                    118
+                ],
+                "parameters": [
+                    120
+                ],
+                "theory": [
+                    124
+                ],
+                "environmental": [
+                    126
+                ],
+                "certain": [
+                    129
+                ],
+                "experimental": [
+                    130
+                ],
+                "situations": [
+                    131
+                ],
+                "gives": [
+                    132
+                ],
+                "us": [
+                    133
+                ],
+                "clues": [
+                    134
+                ],
+                "possible": [
+                    138
+                ],
+                "control": [
+                    139
+                ],
+                "decoherence,": [
+                    141
+                ],
+                "correlation,": [
+                    142
+                ],
+                "nature": [
+                    144
+                ]
+            },
+            "ids": {
+                "openalex": "https://openalex.org/W1998069904",
+                "doi": "https://doi.org/10.1103/physreva.63.022116",
+                "mag": "1998069904",
+                "arxiv": "https://arxiv.org/abs/quant-ph/0009003"
+            },
+            "primary_location": {
+                "id": "doi:10.1103/physreva.63.022116",
+                "doi": "https://doi.org/10.1103/physreva.63.022116",
+                "is_oa": false,
+                "landing_page_url": "https://doi.org/10.1103/physreva.63.022116",
+                "pdf_url": null,
+                "source": {
+                    "id": "https://openalex.org/S164566984",
+                    "display_name": "Physical Review A",
+                    "issn_l": "0556-2791",
+                    "issn": [
+                        "0556-2791",
+                        "1050-2947",
+                        "1094-1622",
+                        "1538-4446",
+                        "2469-9926",
+                        "2469-9934",
+                        "2469-9942"
+                    ],
+                    "is_oa": false,
+                    "is_in_doaj": false,
+                    "is_core": true,
+                    "listed_in": [
+                        "anvur-scientific",
+                        "cwts-core",
+                        "dongbi-a",
+                        "jufo-2",
+                        "ki-jl-1",
+                        "norway-2",
+                        "poland-100",
+                        "poland-70",
+                        "russia-white-list-1",
+                        "vabb-shw"
+                    ],
+                    "host_organization": "https://openalex.org/P4310320261",
+                    "host_organization_name": "American Physical Society",
+                    "host_organization_lineage": [
+                        "https://openalex.org/P4310320261"
+                    ],
+                    "host_organization_lineage_names": [
+                        "American Physical Society"
+                    ],
+                    "type": "journal"
+                },
+                "license": null,
+                "license_id": null,
+                "version": "publishedVersion",
+                "is_accepted": true,
+                "is_published": true,
+                "raw_source_name": "Physical Review A",
+                "raw_type": "journal-article"
+            },
+            "type": "article",
+            "cited_by_count": 59,
+            "primary_topic": {
+                "id": "https://openalex.org/T10622",
+                "display_name": "Quantum Mechanics and Applications",
+                "score": 0.8960000276565552,
+                "subfield": {
+                    "id": "https://openalex.org/subfields/3107",
+                    "display_name": "Atomic and Molecular Physics, and Optics"
+                },
+                "field": {
+                    "id": "https://openalex.org/fields/31",
+                    "display_name": "Physics and Astronomy"
+                },
+                "domain": {
+                    "id": "https://openalex.org/domains/3",
+                    "display_name": "Physical Sciences"
+                }
+            },
+            "indexed_in": [
+                "arxiv",
+                "crossref",
+                "datacite"
+            ]
+        },
+        {
+            "id": "https://openalex.org/W2046870189",
+            "doi": "https://doi.org/10.1088/1751-8113/44/15/155303",
+            "display_name": "Asymptotic entanglement and Lindblad dynamics: a perturbative approach",
+            "publication_date": "2011-03-18",
+            "authorships": [
+                {
+                    "author_position": "first",
+                    "author": {
+                        "id": "https://openalex.org/A5050154603",
+                        "display_name": "Fabio Benatti",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-0712-2057",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-0712-2057"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [],
+                    "countries": [],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "F Benatti",
+                    "raw_affiliation_strings": [],
+                    "raw_orcid": null,
+                    "affiliations": []
+                },
+                {
+                    "author_position": "middle",
+                    "author": {
+                        "id": null,
+                        "display_name": "A Nagy",
+                        "type": null,
+                        "orcid": null,
+                        "observed_orcids": []
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [],
+                    "countries": [],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "A Nagy",
+                    "raw_affiliation_strings": [],
+                    "raw_orcid": null,
+                    "affiliations": []
+                },
+                {
+                    "author_position": "last",
+                    "author": {
+                        "id": null,
+                        "display_name": "H Narnhofer",
+                        "type": null,
+                        "orcid": null,
+                        "observed_orcids": []
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [],
+                    "countries": [],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "H Narnhofer",
+                    "raw_affiliation_strings": [],
+                    "raw_orcid": null,
+                    "affiliations": []
+                }
+            ],
+            "abstract_inverted_index": {
+                "We": [
+                    0
+                ],
+                "consider": [
+                    1
+                ],
+                "an": [
+                    2
+                ],
+                "open": [
+                    3
+                ],
+                "bipartite": [
+                    4
+                ],
+                "quantum": [
+                    5
+                ],
+                "system": [
+                    6
+                ],
+                "with": [
+                    7
+                ],
+                "dissipative": [
+                    8,
+                    38
+                ],
+                "Lindblad": [
+                    9
+                ],
+                "type": [
+                    10
+                ],
+                "dynamics.": [
+                    11,
+                    53
+                ],
+                "In": [
+                    12
+                ],
+                "order": [
+                    13
+                ],
+                "to": [
+                    14,
+                    30,
+                    42
+                ],
+                "study": [
+                    15
+                ],
+                "the": [
+                    16,
+                    19,
+                    31,
+                    43
+                ],
+                "entanglement": [
+                    17
+                ],
+                "of": [
+                    18
+                ],
+                "stationary": [
+                    20
+                ],
+                "states,": [
+                    21
+                ],
+                "we": [
+                    22
+                ],
+                "develop": [
+                    23
+                ],
+                "a": [
+                    24,
+                    36
+                ],
+                "perturbative": [
+                    25
+                ],
+                "approach": [
+                    26
+                ],
+                "and": [
+                    27
+                ],
+                "apply": [
+                    28
+                ],
+                "it": [
+                    29
+                ],
+                "physically": [
+                    32
+                ],
+                "significant": [
+                    33
+                ],
+                "case": [
+                    34
+                ],
+                "when": [
+                    35
+                ],
+                "purely": [
+                    37
+                ],
+                "perturbation": [
+                    39
+                ],
+                "is": [
+                    40
+                ],
+                "added": [
+                    41
+                ],
+                "unperturbed": [
+                    44
+                ],
+                "generator": [
+                    45
+                ],
+                "which": [
+                    46
+                ],
+                "by": [
+                    47
+                ],
+                "itself": [
+                    48
+                ],
+                "would": [
+                    49
+                ],
+                "produce": [
+                    50
+                ],
+                "reversible": [
+                    51
+                ],
+                "unitary": [
+                    52
+                ]
+            },
+            "ids": {
+                "openalex": "https://openalex.org/W2046870189",
+                "doi": "https://doi.org/10.1088/1751-8113/44/15/155303",
+                "mag": "2046870189",
+                "arxiv": "https://arxiv.org/abs/1103.3793"
+            },
+            "primary_location": {
+                "id": "doi:10.1088/1751-8113/44/15/155303",
+                "doi": "https://doi.org/10.1088/1751-8113/44/15/155303",
+                "is_oa": false,
+                "landing_page_url": "https://doi.org/10.1088/1751-8113/44/15/155303",
+                "pdf_url": null,
+                "source": {
+                    "id": "https://openalex.org/S79244937",
+                    "display_name": "Journal of Physics A Mathematical and Theoretical",
+                    "issn_l": "1751-8113",
+                    "issn": [
+                        "1751-8113",
+                        "1751-8121"
+                    ],
+                    "is_oa": false,
+                    "is_in_doaj": false,
+                    "is_core": true,
+                    "listed_in": [
+                        "anvur-class-a",
+                        "anvur-scientific",
+                        "cwts-core",
+                        "dongbi-b",
+                        "jufo-2",
+                        "norway-1",
+                        "poland-100",
+                        "russia-white-list-1",
+                        "vabb-shw"
+                    ],
+                    "host_organization": "https://openalex.org/P4310311669",
+                    "host_organization_name": "Institute of Physics",
+                    "host_organization_lineage": [
+                        "https://openalex.org/P4310311669"
+                    ],
+                    "host_organization_lineage_names": [
+                        "Institute of Physics"
+                    ],
+                    "type": "journal"
+                },
+                "license": null,
+                "license_id": null,
+                "version": "publishedVersion",
+                "is_accepted": true,
+                "is_published": true,
+                "raw_source_name": "Journal of Physics A: Mathematical and Theoretical",
+                "raw_type": "journal-article"
+            },
+            "type": "article",
+            "cited_by_count": 22,
+            "primary_topic": {
+                "id": "https://openalex.org/T10020",
+                "display_name": "Quantum Information and Cryptography",
+                "score": 0.6244999766349792,
+                "subfield": {
+                    "id": "https://openalex.org/subfields/3107",
+                    "display_name": "Atomic and Molecular Physics, and Optics"
+                },
+                "field": {
+                    "id": "https://openalex.org/fields/31",
+                    "display_name": "Physics and Astronomy"
+                },
+                "domain": {
+                    "id": "https://openalex.org/domains/3",
+                    "display_name": "Physical Sciences"
+                }
+            },
+            "indexed_in": [
+                "arxiv",
+                "crossref",
+                "datacite"
+            ]
+        },
+        {
+            "id": "https://openalex.org/W1981105843",
+            "doi": "https://doi.org/10.1103/physrevlett.108.160402",
+            "display_name": "Non-Markovianity-Assisted Steady State Entanglement",
+            "publication_date": "2012-04-20",
+            "authorships": [
+                {
+                    "author_position": "first",
+                    "author": {
+                        "id": "https://openalex.org/A5041968174",
+                        "display_name": "Susana F. Huelga",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0003-1277-8154",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0003-1277-8154"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I196349391",
+                            "display_name": "Universit\u00e4t Ulm",
+                            "ror": "https://ror.org/032000t02",
+                            "country_code": "DE",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I196349391"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DE"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "Susana F. Huelga",
+                    "raw_affiliation_strings": [
+                        "Institut f\u00fcr Theoretische Physik, Albert-Einstein-Allee 11, Universit\u00e4t Ulm, D-89069 Ulm, Germany"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institut f\u00fcr Theoretische Physik, Albert-Einstein-Allee 11, Universit\u00e4t Ulm, D-89069 Ulm, Germany",
+                            "institution_ids": [
+                                "https://openalex.org/I196349391"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "middle",
+                    "author": {
+                        "id": "https://openalex.org/A5005945453",
+                        "display_name": "\u0301Angel Rivas",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0002-0636-2446",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0002-0636-2446"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I121748325",
+                            "display_name": "Universidad Complutense de Madrid",
+                            "ror": "https://ror.org/02p0gd045",
+                            "country_code": "ES",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I121748325"
+                            ]
+                        },
+                        {
+                            "id": "https://openalex.org/I196349391",
+                            "display_name": "Universit\u00e4t Ulm",
+                            "ror": "https://ror.org/032000t02",
+                            "country_code": "DE",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I196349391"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DE",
+                        "ES"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "\u00c1ngel Rivas",
+                    "raw_affiliation_strings": [
+                        "Departamento de F\u00edsica Te\u00f3rica I, Universidad Complutense, 28040 Madrid, Spain",
+                        "Institut f\u00fcr Theoretische Physik, Albert-Einstein-Allee 11, Universit\u00e4t Ulm, D-89069 Ulm, Germany"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Departamento de F\u00edsica Te\u00f3rica I, Universidad Complutense, 28040 Madrid, Spain",
+                            "institution_ids": [
+                                "https://openalex.org/I121748325"
+                            ]
+                        },
+                        {
+                            "raw_affiliation_string": "Institut f\u00fcr Theoretische Physik, Albert-Einstein-Allee 11, Universit\u00e4t Ulm, D-89069 Ulm, Germany",
+                            "institution_ids": [
+                                "https://openalex.org/I196349391"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "author_position": "last",
+                    "author": {
+                        "id": "https://openalex.org/A5068294840",
+                        "display_name": "Martin Bodo Plenio",
+                        "type": null,
+                        "orcid": "https://orcid.org/0000-0003-4238-8843",
+                        "observed_orcids": [
+                            "https://orcid.org/0000-0003-4238-8843"
+                        ]
+                    },
+                    "acted_on_behalf_of": [],
+                    "institutions": [
+                        {
+                            "id": "https://openalex.org/I196349391",
+                            "display_name": "Universit\u00e4t Ulm",
+                            "ror": "https://ror.org/032000t02",
+                            "country_code": "DE",
+                            "type": "education",
+                            "lineage": [
+                                "https://openalex.org/I196349391"
+                            ]
+                        }
+                    ],
+                    "countries": [
+                        "DE"
+                    ],
+                    "is_corresponding": false,
+                    "contributor_roles": [],
+                    "raw_author_name": "Martin B. Plenio",
+                    "raw_affiliation_strings": [
+                        "Institut f\u00fcr Theoretische Physik, Albert-Einstein-Allee 11, Universit\u00e4t Ulm, D-89069 Ulm, Germany"
+                    ],
+                    "raw_orcid": null,
+                    "affiliations": [
+                        {
+                            "raw_affiliation_string": "Institut f\u00fcr Theoretische Physik, Albert-Einstein-Allee 11, Universit\u00e4t Ulm, D-89069 Ulm, Germany",
+                            "institution_ids": [
+                                "https://openalex.org/I196349391"
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "abstract_inverted_index": {
+                "We": [
+                    0,
+                    90
+                ],
+                "analyze": [
+                    1
+                ],
+                "the": [
+                    2,
+                    21,
+                    26,
+                    31,
+                    37,
+                    41,
+                    55
+                ],
+                "steady": [
+                    3,
+                    58,
+                    73
+                ],
+                "state": [
+                    4,
+                    59
+                ],
+                "entanglement": [
+                    5,
+                    60,
+                    83
+                ],
+                "generated": [
+                    6
+                ],
+                "in": [
+                    7,
+                    84
+                ],
+                "a": [
+                    8,
+                    18,
+                    92,
+                    102
+                ],
+                "coherently": [
+                    9
+                ],
+                "coupled": [
+                    10
+                ],
+                "dimer": [
+                    11
+                ],
+                "system": [
+                    12,
+                    103
+                ],
+                "subject": [
+                    13
+                ],
+                "to": [
+                    14,
+                    71,
+                    81
+                ],
+                "dephasing": [
+                    15
+                ],
+                "noise": [
+                    16,
+                    33,
+                    98
+                ],
+                "as": [
+                    17
+                ],
+                "function": [
+                    19
+                ],
+                "of": [
+                    20,
+                    23,
+                    25,
+                    40,
+                    57,
+                    96,
+                    104
+                ],
+                "degree": [
+                    22
+                ],
+                "Markovianity": [
+                    24
+                ],
+                "evolution.": [
+                    27
+                ],
+                "By": [
+                    28
+                ],
+                "keeping": [
+                    29
+                ],
+                "fixed": [
+                    30
+                ],
+                "effective": [
+                    32
+                ],
+                "strength": [
+                    34
+                ],
+                "while": [
+                    35
+                ],
+                "varying": [
+                    36
+                ],
+                "memory": [
+                    38
+                ],
+                "time": [
+                    39
+                ],
+                "environment,": [
+                    42
+                ],
+                "we": [
+                    43
+                ],
+                "demonstrate": [
+                    44
+                ],
+                "that": [
+                    45,
+                    52
+                ],
+                "non-Markovianity": [
+                    46
+                ],
+                "is": [
+                    47
+                ],
+                "an": [
+                    48
+                ],
+                "essential,": [
+                    49
+                ],
+                "quantifiable": [
+                    50
+                ],
+                "resource": [
+                    51
+                ],
+                "may": [
+                    53
+                ],
+                "support": [
+                    54
+                ],
+                "formation": [
+                    56
+                ],
+                "whereas": [
+                    61
+                ],
+                "purely": [
+                    62,
+                    85
+                ],
+                "Markovian": [
+                    63
+                ],
+                "dynamics": [
+                    64
+                ],
+                "governed": [
+                    65
+                ],
+                "by": [
+                    66
+                ],
+                "Lindblad": [
+                    67
+                ],
+                "master": [
+                    68
+                ],
+                "equations": [
+                    69
+                ],
+                "lead": [
+                    70
+                ],
+                "separable": [
+                    72
+                ],
+                "states.": [
+                    74
+                ],
+                "This": [
+                    75
+                ],
+                "result": [
+                    76
+                ],
+                "illustrates": [
+                    77
+                ],
+                "possible": [
+                    78
+                ],
+                "mechanisms": [
+                    79
+                ],
+                "leading": [
+                    80
+                ],
+                "long-lived": [
+                    82
+                ],
+                "decohering,": [
+                    86
+                ],
+                "possibly": [
+                    87
+                ],
+                "local,": [
+                    88
+                ],
+                "environments.": [
+                    89
+                ],
+                "present": [
+                    91
+                ],
+                "feasible": [
+                    93
+                ],
+                "experimental": [
+                    94
+                ],
+                "demonstration": [
+                    95
+                ],
+                "this": [
+                    97
+                ],
+                "assisted": [
+                    99
+                ],
+                "phenomenon": [
+                    100
+                ],
+                "using": [
+                    101
+                ],
+                "trapped": [
+                    105
+                ],
+                "ions.": [
+                    106
+                ]
+            },
+            "ids": {
+                "openalex": "https://openalex.org/W1981105843",
+                "doi": "https://doi.org/10.1103/physrevlett.108.160402",
+                "mag": "1981105843",
+                "pmid": "https://pubmed.ncbi.nlm.nih.gov/22680702",
+                "arxiv": "https://arxiv.org/abs/1106.2841"
+            },
+            "primary_location": {
+                "id": "doi:10.1103/physrevlett.108.160402",
+                "doi": "https://doi.org/10.1103/physrevlett.108.160402",
+                "is_oa": false,
+                "landing_page_url": "https://doi.org/10.1103/physrevlett.108.160402",
+                "pdf_url": null,
+                "source": {
+                    "id": "https://openalex.org/S24807848",
+                    "display_name": "Physical Review Letters",
+                    "issn_l": "0031-9007",
+                    "issn": [
+                        "0031-9007",
+                        "1079-7114",
+                        "1092-0145"
+                    ],
+                    "is_oa": false,
+                    "is_in_doaj": false,
+                    "is_core": true,
+                    "listed_in": [
+                        "anvur-scientific",
+                        "cwts-core",
+                        "dongbi-a",
+                        "jufo-3",
+                        "ki-jl-2",
+                        "medline",
+                        "norway-2",
+                        "poland-200",
+                        "russia-white-list-1",
+                        "vabb-shw"
+                    ],
+                    "host_organization": "https://openalex.org/P4310320261",
+                    "host_organization_name": "American Physical Society",
+                    "host_organization_lineage": [
+                        "https://openalex.org/P4310320261"
+                    ],
+                    "host_organization_lineage_names": [
+                        "American Physical Society"
+                    ],
+                    "type": "journal"
+                },
+                "license": null,
+                "license_id": null,
+                "version": "publishedVersion",
+                "is_accepted": true,
+                "is_published": true,
+                "raw_source_name": "Physical Review Letters",
+                "raw_type": "journal-article"
+            },
+            "type": "article",
+            "cited_by_count": 233,
+            "primary_topic": {
+                "id": "https://openalex.org/T10020",
+                "display_name": "Quantum Information and Cryptography",
+                "score": 0.8949999809265137,
+                "subfield": {
+                    "id": "https://openalex.org/subfields/3107",
+                    "display_name": "Atomic and Molecular Physics, and Optics"
+                },
+                "field": {
+                    "id": "https://openalex.org/fields/31",
+                    "display_name": "Physics and Astronomy"
+                },
+                "domain": {
+                    "id": "https://openalex.org/domains/3",
+                    "display_name": "Physical Sciences"
+                }
+            },
+            "indexed_in": [
+                "arxiv",
+                "crossref",
+                "datacite",
+                "pubmed"
+            ]
+        }
+    ],
+    "group_by": []
+}

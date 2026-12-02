@@ -16,7 +16,7 @@ runner = CliRunner()
 def test_help_lists_commands() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for cmd in ("config", "run", "resume", "grade", "report", "export"):
+    for cmd in ("config", "run", "resume", "grade", "discover", "report", "export"):
         assert cmd in result.output
 
 
@@ -44,6 +44,16 @@ def test_config_command_reports_errors(tmp_path) -> None:  # type: ignore[no-unt
 def test_unimplemented_command_exits_nonzero() -> None:
     result = runner.invoke(app, ["run", "--subfield", "quant-ph"])
     assert result.exit_code == 1
+
+
+def test_discover_rejects_unknown_subfield_and_local_backend(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    result = runner.invoke(app, ["discover", "--subfield", "astro-ph", "--out", str(tmp_path)])
+    assert result.exit_code == 2 and "unknown subfield" in result.output
+    result = runner.invoke(
+        app, ["discover", "--subfield", "quant-ph", "--backend", "local", "--out", str(tmp_path)]
+    )
+    assert result.exit_code == 2 and "untrusted" in result.output
+    assert not (tmp_path / "request.json").exists()  # nothing started
 
 
 # --- physforge grade / sandbox (local backend) ---------------------------------------------------

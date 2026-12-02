@@ -40,6 +40,14 @@ from physforge.schemas.challenge import (
     SymbolicVariable,
     TaskPrompt,
 )
+from physforge.schemas.discovery import (
+    AnchorDiscovery,
+    CandidateFacts,
+    CandidateRecord,
+    Judgment,
+    SearchLogEntry,
+    SolvabilityClaim,
+)
 from physforge.schemas.final import FinalRecord
 from physforge.schemas.labels import (
     AnswerForm,
@@ -57,12 +65,15 @@ from physforge.schemas.values import Complex, NumericValue
 __all__ = [
     "Anchor",
     "AnchorCheck",
+    "AnchorDiscovery",
     "AnswerChange",
     "AnswerForm",
     "AnswerTemplate",
     "Attribution",
     "AttributionLabel",
     "AttributionReport",
+    "CandidateFacts",
+    "CandidateRecord",
     "Challenge",
     "CheckName",
     "CheckResult",
@@ -78,6 +89,7 @@ __all__ = [
     "FinalRecord",
     "FunctionItem",
     "ItemScore",
+    "Judgment",
     "Message",
     "NumericItem",
     "NumericSpec",
@@ -95,9 +107,11 @@ __all__ = [
     "RubricItem",
     "RunId",
     "ScoreReport",
+    "SearchLogEntry",
     "Section",
     "SetItem",
     "SolutionStep",
+    "SolvabilityClaim",
     "SolverView",
     "SymbolicItem",
     "SymbolicSpec",
