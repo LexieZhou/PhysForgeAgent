@@ -411,3 +411,36 @@ def test_final_record_rules(kw: dict[str, Any], msg: str) -> None:
 
 def test_challenge_type_is_exported() -> None:
     assert isinstance(make_challenge(), Challenge)
+
+
+# --- cross-checks (second-method derivations, Phase 8) ------------------------------------------
+
+
+def _with_cross_checks(checks: list[dict[str, Any]]) -> dict[str, Any]:
+    data = make_challenge().model_dump()
+    data["reference"]["cross_checks"] = checks
+    return data
+
+
+def test_cross_checks_default_empty_and_roundtrip() -> None:
+    assert make_challenge().reference.cross_checks == []
+    data = _with_cross_checks(
+        [{"item_id": "final", "method": "direct numerical diagonalization", "code": "assert 1"}]
+    )
+    ch = Challenge.model_validate(data)
+    assert ch.reference.cross_checks[0].item_id == "final"
+    assert Challenge.model_validate_json(ch.model_dump_json()) == ch
+
+
+def test_cross_check_item_must_exist_and_be_unique() -> None:
+    cc = {"method": "m", "code": "assert 1"}
+    with pytest.raises(ValidationError, match="cross-check items"):
+        Challenge.model_validate(_with_cross_checks([{"item_id": "cp9", **cc}]))
+    with pytest.raises(ValidationError, match="duplicate cross-check item ids"):
+        Challenge.model_validate(
+            _with_cross_checks([{"item_id": "final", **cc}, {"item_id": "final", **cc}])
+        )
+    with pytest.raises(ValidationError):
+        Challenge.model_validate(
+            _with_cross_checks([{"item_id": "final", "method": "", "code": "x"}])
+        )

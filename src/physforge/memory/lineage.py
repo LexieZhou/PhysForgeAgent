@@ -175,6 +175,46 @@ class LineageDB:
                 ),
             )
 
+    def assign_challenge(self, request_id: str, arxiv_id: str, challenge_id: str) -> None:
+        """Link the anchor recorded by S1 for ``request_id`` to a constructed challenge.
+
+        Fills the row S1 left without a challenge id; a further challenge from the same anchor
+        gets its own row (one row per use)."""
+        base = base_id(arxiv_id)
+        with self._tx() as c:
+            cur = c.execute(
+                "UPDATE anchors_used SET challenge_id = ? WHERE id = (SELECT id FROM "
+                "anchors_used WHERE request_id = ? AND arxiv_id = ? AND challenge_id IS NULL "
+                "ORDER BY id LIMIT 1)",
+                (challenge_id, request_id, base),
+            )
+            if cur.rowcount:
+                return
+            row = c.execute(
+                "SELECT * FROM anchors_used WHERE request_id = ? AND arxiv_id = ? "
+                "ORDER BY id LIMIT 1",
+                (request_id, base),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"no anchor {base} recorded for request {request_id}")
+            if row["challenge_id"] == challenge_id:
+                return
+            c.execute(
+                "INSERT INTO anchors_used (arxiv_id, version, sha256, source_url, subfield, "
+                "request_id, challenge_id, quality, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    row["arxiv_id"],
+                    row["version"],
+                    row["sha256"],
+                    row["source_url"],
+                    row["subfield"],
+                    request_id,
+                    challenge_id,
+                    None,
+                    _now(),
+                ),
+            )
+
     def set_quality(self, challenge_id: str, quality: Quality) -> int:
         """Record the final quality of a challenge's anchors; returns the rows updated."""
         with self._tx() as c:

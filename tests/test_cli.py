@@ -16,7 +16,7 @@ runner = CliRunner()
 def test_help_lists_commands() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for cmd in ("config", "run", "resume", "grade", "discover", "report", "export"):
+    for cmd in ("config", "run", "resume", "grade", "discover", "construct", "report", "export"):
         assert cmd in result.output
 
 
@@ -54,6 +54,13 @@ def test_discover_rejects_unknown_subfield_and_local_backend(tmp_path) -> None: 
     )
     assert result.exit_code == 2 and "untrusted" in result.output
     assert not (tmp_path / "request.json").exists()  # nothing started
+
+
+def test_construct_needs_a_finished_s1(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    result = runner.invoke(app, ["construct", str(tmp_path), "--backend", "docker"])
+    assert result.exit_code == 2 and "no S1 anchor" in result.output
+    result = runner.invoke(app, ["construct", str(tmp_path), "--backend", "local"])
+    assert result.exit_code == 2 and "untrusted" in result.output
 
 
 # --- physforge grade / sandbox (local backend) ---------------------------------------------------

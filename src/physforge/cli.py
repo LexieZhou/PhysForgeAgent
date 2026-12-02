@@ -481,6 +481,108 @@ def discover(
 
 
 @app.command()
+def construct(
+    run_dir: Annotated[Path, typer.Argument(help="Run directory with a finished S1 (anchors/).")],
+    challenge_id: Annotated[
+        str | None, typer.Option(help="Challenge id (default: c<8 hex digits>).")
+    ] = None,
+    lineage_db: Annotated[
+        Path | None,
+        typer.Option("--lineage", help="Lineage DB (default: <data_dir>/lineage.db)."),
+    ] = None,
+    record: Annotated[
+        bool, typer.Option(help="Record the scenario and challenge in lineage memory.")
+    ] = True,
+    backend: BackendOpt = None,
+    config: ConfigOpt = None,
+) -> None:
+    """S2 only: build one challenge from the run's S1 anchor and validate it (constructor)."""
+    import uuid
+
+    from physforge.memory.lineage import LineageDB
+    from physforge.pipeline.artifacts import read_model
+    from physforge.schemas import SynthesisRequest
+    from physforge.stages.s1_anchors import load_discovery
+    from physforge.stages.s2_construct import ConstructionError, construct_challenge
+
+    cfg = _load(config)
+    sb_cfg = _sandbox_cfg(cfg, backend)
+    if sb_cfg.backend == "local":
+        err_console.print("[red]constructor code is untrusted: use docker or e2b[/]")
+        raise typer.Exit(code=2)
+    run = RunPaths(run_dir)
+    found = load_discovery(run)
+    if not run.request.is_file() or found is None or found.anchor is None or found.parsed is None:
+        err_console.print(f"[red]{run_dir}: no request.json or no S1 anchor to build on[/]")
+        raise typer.Exit(code=2)
+    request = read_model(run.request, SynthesisRequest)
+    try:
+        sub = cfg.subfield(request.subfield)
+    except ConfigError as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=2) from None
+    cid = challenge_id or f"c{uuid.uuid4().hex[:8]}"
+    budget = BudgetTracker(cfg.budget.max_usd_per_challenge)
+    client = client_for_role(cfg, "constructor", budget=budget, call_log=CallLogger(run.llm_calls))
+
+    def sandbox_factory() -> Sandbox:
+        return create_sandbox(sb_cfg, network=False)
+
+    console.print(f"constructor {client.model}: challenge {cid} from {found.anchor.arxiv_id}")
+    try:
+        with LineageDB(lineage_db or cfg.paths.data_dir / "lineage.db") as lineage:
+            result = asyncio.run(
+                construct_challenge(
+                    request,
+                    found.anchor,
+                    found.parsed,
+                    client=client,
+                    sandbox_factory=sandbox_factory,
+                    challenge_id=cid,
+                    cfg=cfg.construction,
+                    min_checkpoints=cfg.pipeline.min_checkpoints,
+                    max_checkpoints=cfg.pipeline.max_checkpoints,
+                    claim=found.claim,
+                    description=sub.description,
+                    lineage=lineage,
+                    run=run,
+                    max_turns=cfg.pipeline.agent_max_turns,
+                    code_timeout_s=sb_cfg.timeout_s,
+                    write_lineage=record,
+                )
+            )
+    except BudgetExceeded as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=3) from None
+    except (ConstructionError, LLMError, SandboxError) as e:
+        err_console.print(f"[red]construction failed: {e}[/]")
+        raise typer.Exit(code=1) from None
+    finally:
+        write_json(run.cost, budget.summary())
+
+    rec, ch = result.record, result.challenge
+    console.print(f"[bold]{', '.join(rec.problem_types)}[/]: {rec.scenario_summary}")
+    console.print(f"check against the paper: {rec.paper_check_rationale}")
+    table = Table(title=f"{cid} — round 0")
+    for col in ("item", "form", "question", "cross-checked"):
+        table.add_column(col)
+    questions = {c.item_id: c.question for c in ch.task.checkpoints}
+    questions["final"] = ch.task.challenge_question
+    for item in ch.rubric.items:
+        table.add_row(
+            item.item_id,
+            item.form,
+            questions[item.item_id][:90],
+            "yes" if item.cross_checked else "",
+        )
+    console.print(table)
+    console.print(
+        f"attempts {rec.attempts} ({len(rec.rejected_attempts)} refused), turns {rec.turns}, "
+        f"cost ${budget.spent:.4f} -> {run.round(cid, 0).challenge}"
+    )
+
+
+@app.command()
 def report(run_dir: Path) -> None:
     """Generate a human review report for a run."""
     _not_implemented("report", 10)

@@ -36,6 +36,7 @@ HARNESS_FILE = "_physforge_harness.py"
 REQUEST_FILE = "_physforge_request.json"
 RESULT_FILE = "_physforge_result.json"
 CHECK_FILE = "_physforge_check.py"
+CROSS_CHECK_FILE = "_physforge_cross_check.py"
 MAX_RESULT_BYTES = 5_000_000
 
 
@@ -204,14 +205,21 @@ async def compute_expected_outputs(
     return outputs
 
 
+async def run_check_script(
+    sandbox: Sandbox, code: str, *, file: str = CHECK_FILE, timeout_s: float | None = None
+) -> CheckOutcome:
+    """Run a check script (consistency check, cross-check); it passes iff it exits 0 in time."""
+    await sandbox.write_file(file, code)
+    res = await sandbox.run_command([sandbox.python, file], timeout_s)
+    detail = "check passed" if res.ok else f"check failed: {res.summary()}"
+    return CheckOutcome(passed=res.ok, exec_result=res, detail=detail)
+
+
 async def run_consistency_check(
     sandbox: Sandbox, check: PaperConsistencyCheck, *, timeout_s: float | None = None
 ) -> CheckOutcome:
     """Run the paper-consistency check; it passes iff the script exits 0 in time."""
-    await sandbox.write_file(CHECK_FILE, check.code)
-    res = await sandbox.run_command([sandbox.python, CHECK_FILE], timeout_s)
-    detail = "check passed" if res.ok else f"check failed: {res.summary()}"
-    return CheckOutcome(passed=res.ok, exec_result=res, detail=detail)
+    return await run_check_script(sandbox, check.code, timeout_s=timeout_s)
 
 
 __all__ = [

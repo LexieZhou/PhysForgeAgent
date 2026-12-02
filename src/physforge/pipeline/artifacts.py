@@ -117,6 +117,13 @@ class RunPaths:
     def round(self, challenge_id: str, k: int) -> RoundPaths:
         return RoundPaths(self.challenge_dir(challenge_id) / f"round_{k}")
 
+    def construction(self, challenge_id: str) -> Path:
+        """S2 record: problem type, rationale, validation attempts, outcome."""
+        return self.challenge_dir(challenge_id) / "construction.json"
+
+    def construction_trajectory(self, challenge_id: str) -> Path:
+        return self.challenge_dir(challenge_id) / "construct.trajectory.jsonl"
+
     def final(self, challenge_id: str) -> Path:
         return self.challenge_dir(challenge_id) / "final.json"
 

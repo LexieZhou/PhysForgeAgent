@@ -165,6 +165,17 @@ class AnchorsConfig(_Strict):
     max_judgments_per_candidate: int = Field(default=2, ge=1)
 
 
+class ConstructConfig(_Strict):
+    """S2 challenge construction."""
+
+    max_paper_chars: int = Field(
+        default=150_000, ge=10_000, description="paper text shown in full up to this size"
+    )
+    max_section_chars: int = Field(default=12000, ge=1000, description="read_section page size")
+    max_invalid_submissions: int = Field(default=5, ge=1)
+    recent_scenarios_k: int = Field(default=20, ge=0)
+
+
 class PathsConfig(_Strict):
     runs_dir: Path = Path("runs")
     pools_dir: Path = Path("pools")
@@ -197,6 +208,7 @@ class Config(_Strict):
     pipeline: PipelineConfig = PipelineConfig()
     sources: SourcesConfig = SourcesConfig()
     anchors: AnchorsConfig = AnchorsConfig()
+    construction: ConstructConfig = ConstructConfig()
     paths: PathsConfig = PathsConfig()
     subfields: dict[str, SubfieldConfig] = Field(default_factory=dict)
 

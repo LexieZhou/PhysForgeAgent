@@ -65,6 +65,12 @@ anchors:                   # S1 anchor discovery (deterministic halves of the si
   recent_scenarios_k: 20
   max_judgments_per_candidate: 2
 
+construction:              # S2 challenge construction
+  max_paper_chars: 150000  # anchor paper text shown in full up to this size (prompt-cached)
+  max_section_chars: 12000
+  max_invalid_submissions: 5
+  recent_scenarios_k: 20
+
 paths:
   runs_dir: runs
   pools_dir: pools

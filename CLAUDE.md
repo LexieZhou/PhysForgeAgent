@@ -127,6 +127,8 @@ uv run physforge grade <challenge.json> <submission.py>   # test the grader on i
 uv run physforge paper fetch <arxiv_id> --crosscheck  # download + parse a paper, compare eq numbers with its PDF
 uv run physforge discover --subfield quant-ph -c configs/dev.yaml   # S1 only: find one anchor (writes lineage)
 uv run python -m tests.eval_anchors -c configs/default.yaml --backend docker   # S1 live eval, separate lineage DB
+uv run physforge construct runs/<request_id> -c configs/dev.yaml   # S2 only: build + validate one challenge
+uv run python -m tests.eval_construct -c configs/default.yaml --backend docker  # S2 live eval on S1 eval anchors
 uv run physforge solve <challenge.yaml|json> -c configs/dev.yaml   # S3 + S4 on one challenge (golden ones: tests/fixtures/golden/)
 uv run physforge report runs/<request_id>             # generate a human review report
 uv run physforge export --pool validated --format critpt

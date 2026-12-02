@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import shutil
-from collections import defaultdict
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -52,18 +51,17 @@ from physforge.sources.arxiv import (
     SourceUnavailable,
     split_arxiv_id,
 )
-from physforge.sources.citations import find_equation_by_number, find_section
 from physforge.sources.openalex import OpenAlexError, OpenAlexSearch
 from physforge.sources.paper import LoadedPaper, load_paper
 from physforge.sources.pdf import PdfError
 from physforge.sources.search import ArxivSearch, PaperSearch, SearchHit
 from physforge.stages import anchor_checks as checks
+from physforge.stages.paper_reader import contents_lines, read_paper, short
 
 SandboxFactory = Callable[[], Sandbox]
 FINISH_TOOL = "finish"
 STAGE = "s1"
 MAX_ABSTRACT_CHARS = 450
-MAX_CONTENTS_LINES = 60
 
 
 # --- tool arguments ---------------------------------------------------------------------------
@@ -166,39 +164,10 @@ class _LazySandbox:
 # --- formatting -------------------------------------------------------------------------------
 
 
-def _short(text: str | None, n: int) -> str:
-    t = " ".join((text or "").split())
-    return t if len(t) <= n else t[: n - 3] + "..."
-
-
 def _authors(names: list[str], k: int = 4) -> str:
     if not names:
         return "?"
     return ", ".join(names[:k]) + (f" (+{len(names) - k})" if len(names) > k else "")
-
-
-def _ranges(numbers: list[str]) -> str:
-    if not numbers:
-        return ""
-    return f"eq {numbers[0]}" if len(numbers) == 1 else f"eqs {numbers[0]}-{numbers[-1]}"
-
-
-def contents_lines(parsed: ParsedPaper) -> list[str]:
-    by_sec: dict[str | None, list[str]] = defaultdict(list)
-    for e in parsed.numbered_equations:
-        by_sec[e.section_id].append(e.number or "")
-    lines: list[str] = []
-    if by_sec.get(None):
-        where = "before the first section" if parsed.index.sections else "no sections"
-        lines.append(f"({where}) [{_ranges(by_sec[None])}, {len(by_sec[None])}]")
-    for s in parsed.index.sections:
-        eqs = by_sec.get(s.section_id, [])
-        tag = f"  [{_ranges(eqs)}, {len(eqs)}]" if eqs else ""
-        lines.append(f"{'  ' * s.level}{s.number or '-'} {_short(s.title, 90)}{tag}")
-    if len(lines) > MAX_CONTENTS_LINES:
-        cut = len(lines) - MAX_CONTENTS_LINES
-        lines = [*lines[:MAX_CONTENTS_LINES], f"... ({cut} more)"]
-    return lines
 
 
 def format_checks(results: dict[CheckName, CheckResult]) -> list[str]:
@@ -235,11 +204,6 @@ def format_candidate(
     lines += ["", "code halves of the checks (solvability is checked when you judge):"]
     lines += format_checks(code)
     return "\n".join(lines)
-
-
-def _window(text: str, center: int, size: int) -> tuple[int, int]:
-    start = max(0, center - size // 2)
-    return start, min(len(text), start + size)
 
 
 # --- the session ------------------------------------------------------------------------------
@@ -315,11 +279,11 @@ class _Session:
             if self.lineage.is_used(arxiv_id=base):
                 flags.append("USED (in lineage memory)")
             for r in self.lineage.rejections(base)[-1:]:
-                flags.append(f"rejected by an earlier search: {_short(r.reason, 160)}")
+                flags.append(f"rejected by an earlier search: {short(r.reason, 160)}")
         cand = self.candidates.get(base)
         if cand is not None:
             flags.append(
-                f"evaluated in this run: {cand.record.status} — {_short(cand.record.reason, 160)}"
+                f"evaluated in this run: {cand.record.status} — {short(cand.record.reason, 160)}"
             )
         return flags
 
@@ -383,10 +347,10 @@ class _Session:
             if h.cited_by_count is not None:
                 meta.append(f"cited by {h.cited_by_count}")
             if h.comment:
-                meta.append(f"comment: {_short(h.comment, 120)}")
+                meta.append(f"comment: {short(h.comment, 120)}")
             if meta:
                 out.append("   " + " | ".join(meta))
-            out.append(f"   abstract: {_short(h.abstract, MAX_ABSTRACT_CHARS)}")
+            out.append(f"   abstract: {short(h.abstract, MAX_ABSTRACT_CHARS)}")
             for flag in self._flags(h.arxiv_id):
                 out.append(f"   !! {flag}")
         return "\n".join(out)
@@ -451,47 +415,13 @@ class _Session:
     async def read(self, args: BaseModel) -> str:
         assert isinstance(args, ReadArgs)
         cand = self._fetched(args.arxiv_id)
-        parsed = cand.parsed
-        assert parsed is not None
-        size = self.cfg.max_section_chars
-        text = parsed.text
-        if args.section and args.equation:
-            raise ToolError("give either section or equation, not both")
-        if args.equation:
-            eq = find_equation_by_number(args.equation, parsed.index)
-            if eq is None or eq.number is None:
-                nums = [e.number for e in parsed.numbered_equations]
-                span = f" (equations run {nums[0]}..{nums[-1]})" if nums else ""
-                raise ToolError(f"equation {args.equation!r} not found{span}")
-            pos = -1
-            for needle in (f"\\tag{{{eq.number}}}", f"({eq.number})"):
-                pos = text.find(needle)
-                if pos >= 0:
-                    break
-            if pos < 0:
-                return f"Eq. ({eq.number}) [section {eq.section_id or '-'}]:\n{eq.latex}"
-            start, end = _window(text, pos, size)
-            return (
-                f"[text around Eq. ({eq.number}), characters {start}-{end} of {len(text)}]\n"
-                + text[start:end]
-            )
-        label = "the paper from the start"
-        if args.section:
-            sec = find_section(args.section, parsed.index)
-            if sec is None or sec.section_id not in parsed.section_spans:
-                lines = contents_lines(parsed)
-                raise ToolError(
-                    f"section {args.section!r} not found; contents:\n" + "\n".join(lines)
-                )
-            text = parsed.section_text(sec.section_id)
-            label = f"section {sec.number or '-'} {sec.title!r}"
-        if args.offset >= len(text) and text:
-            raise ToolError(f"offset {args.offset} is past the end ({len(text)} characters)")
-        end = min(len(text), args.offset + size)
-        more = f"; next offset={end}" if end < len(text) else "; end"
-        return (
-            f"[{label}, characters {args.offset}-{end} of {len(text)}{more}]\n"
-            + text[args.offset : end]
+        assert cand.parsed is not None
+        return read_paper(
+            cand.parsed,
+            section=args.section,
+            equation=args.equation,
+            offset=args.offset,
+            size=self.cfg.max_section_chars,
         )
 
     async def code_exec(self, args: BaseModel) -> str:
@@ -609,12 +539,12 @@ class _Session:
             except ToolError as e:
                 self.log.append(
                     SearchLogEntry(
-                        step=step, tool=name, arguments=data, summary=_short(str(e), 300), ok=False
+                        step=step, tool=name, arguments=data, summary=short(str(e), 300), ok=False
                     )
                 )
                 raise
             self.log.append(
-                SearchLogEntry(step=step, tool=name, arguments=data, summary=_short(out, 300))
+                SearchLogEntry(step=step, tool=name, arguments=data, summary=short(out, 300))
             )
             return out
 
@@ -708,7 +638,7 @@ def build_messages(
         for r in lineage.rejections():
             if r.stage == STAGE and r.arxiv_id:
                 by_paper[r.arxiv_id] = r.reason
-        rejections = [f"{a}: {_short(why, 200)}" for a, why in list(by_paper.items())[-20:]]
+        rejections = [f"{a}: {short(why, 200)}" for a, why in list(by_paper.items())[-20:]]
     user = render(
         "anchor_discovery_task.md",
         request=request,

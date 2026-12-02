@@ -307,6 +307,19 @@ class PaperConsistencyCheck(Schema):
     paper_location: Citation
 
 
+class CrossCheck(Schema):
+    """A second, independent derivation of one graded item (best effort, hidden).
+
+    Run in the sandbox by static validation; it must exit 0 iff the independent method agrees
+    with the item's standard answer. A passing cross-check sets the rubric item's
+    ``cross_checked`` / ``cross_check_method``.
+    """
+
+    item_id: str = Field(pattern=ITEM_ID_PATTERN)
+    method: str = Field(min_length=1, description="e.g. 'numerical diagonalization vs closed form'")
+    code: str = Field(min_length=1, description="Python; exits 0 iff the methods agree")
+
+
 class ReferenceSolution(Schema):
     steps: list[SolutionStep] = Field(min_length=1)
     answer_steps: dict[str, str] = Field(description="item_id -> step_id that yields its answer")
@@ -316,6 +329,7 @@ class ReferenceSolution(Schema):
         "through the same sandbox harness as a solver submission, it must pass the rubric",
     )
     consistency_check: PaperConsistencyCheck
+    cross_checks: list[CrossCheck] = Field(default_factory=list)
 
     def step(self, step_id: str) -> SolutionStep:
         for s in self.steps:
@@ -330,6 +344,7 @@ class ReferenceSolution(Schema):
         missing = sorted(set(self.answer_steps.values()) - set(ids))
         if missing:
             raise ValueError(f"answer_steps reference unknown steps: {missing}")
+        ensure_unique([c.item_id for c in self.cross_checks], "cross-check item ids")
         return self
 
 
@@ -365,6 +380,9 @@ class Challenge(Schema):
                 f"reference.answer_steps keys {sorted(self.reference.answer_steps)} "
                 f"must match task items {task_ids}"
             )
+        unknown = sorted({c.item_id for c in self.reference.cross_checks} - set(task_ids))
+        if unknown:
+            raise ValueError(f"cross-check items {unknown} are not graded items {task_ids}")
         for item in self.rubric.items:
             tmpl = self.task.template(item.item_id)
             if tmpl.answer_form != item.form:

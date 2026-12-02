@@ -84,3 +84,61 @@ async def test_wrong_reference_and_failing_check_are_reported():
     assert not res.ok and not res.consistency_passed
     assert any("fails rubric item final" in e for e in res.errors)
     assert any("paper-consistency check" in e for e in res.errors)
+
+
+# --- Phase 8: cross-checks, citations against the paper, answers printed in the paper -----------
+
+
+def _cross(code: str, item: str = "final") -> Challenge:
+    return edit(
+        "g1_coupled_oscillators",
+        lambda d: d["reference"].update(
+            cross_checks=[{"item_id": item, "method": "grid partial trace", "code": code}]
+        ),
+    )
+
+
+@needs_local
+async def test_passing_cross_check_marks_item():
+    ch = edit(
+        "g1_coupled_oscillators",
+        lambda d: d["rubric"]["items"][0].update(cross_checked=False, cross_check_method=None),
+    )
+    ch = Challenge.model_validate(
+        ch.model_dump() | {"reference": _cross("assert 2*2 == 4", "cp1").reference.model_dump()}
+    )
+    res = await validate_challenge(ch, factory)
+    assert res.ok, res.errors
+    assert res.cross_checked == ["cp1"]
+    item = res.challenge.rubric.get("cp1")
+    assert item.cross_checked and item.cross_check_method == "grid partial trace"
+
+
+@needs_local
+async def test_failing_cross_check_is_an_error():
+    res = await validate_challenge(_cross("raise SystemExit('methods disagree')"), factory)
+    assert not res.ok and res.cross_checked == []
+    assert any("cross-check for final (grid partial trace) disagrees" in e for e in res.errors)
+
+
+@needs_local
+async def test_citations_are_checked_against_the_paper():
+    from tests.paper_fakes import g1_paper
+
+    res = await validate_challenge(load_golden("g1_coupled_oscillators"), factory, paper=g1_paper())
+    assert res.ok, res.errors
+    broken = edit(
+        "g1_coupled_oscillators",
+        lambda d: d["reference"]["steps"][0]["citations"][0].update(equation_number="(44)"),
+    )
+    res = await validate_challenge(broken, factory, paper=g1_paper())
+    assert any(e.startswith("citation: step s1") and "44" in e for e in res.errors)
+
+
+@needs_local
+async def test_final_answer_printed_in_the_paper_is_an_error():
+    from tests.paper_fakes import G1_PAPER_TEXT, g1_paper
+
+    paper = g1_paper(G1_PAPER_TEXT + "At kappa = 3/2 the purity is 0.942809.\n")
+    res = await validate_challenge(load_golden("g1_coupled_oscillators"), factory, paper=paper)
+    assert any("final answer is printed in the anchor paper" in e for e in res.errors)

@@ -250,7 +250,7 @@ Completion notes:
 
 ## Phase 8 — S2 challenge construction
 
-- [ ] `prompts/construct.md`:
+- [x] *(as `construct_system.md` + `construct_task.md`)* `prompts/construct.md`:
   - First choose the problem type (one of three or a combination) and state "how it is checked against the paper":
     - modified_result: change one condition (parameter, geometry, dimension, noise model, boundary condition); check = with the condition changed back, the answer reduces to the paper's result
     - method_on_system: apply the paper's method to a concrete system the paper did not treat; check = applied to the paper's own example, the method gives the paper's result
@@ -259,18 +259,21 @@ Completion notes:
   - The setup must spell out conventions (units, signs, normalization) and state everything needed beyond standard graduate physics
   - Avoid yes/no; 2–4 checkpoints (intermediate step / simplified version / special case)
   - Best-effort second method: for items that can be recomputed by an independent method (analytic vs numeric, a different representation, limit checks), write the cross-check code
-- [ ] `stages/s2_construct.py` runs **static validation** after generation (all must pass before S3; otherwise send the errors back to the constructor to revise, counted against the budget):
+- [x] `stages/s2_construct.py` runs **static validation** after generation (all must pass before S3; otherwise send the errors back to the constructor to revise, counted against the budget):
   - Schema valid; answer templates map one-to-one to rubric items
   - Reference-solution code runs in the sandbox and its output matches the rubric's standard answers
   - `PaperConsistencyCheck` runs and passes in the sandbox (agrees with the paper's value)
   - Every citation exists in the `PaperIndex`
   - Cross-check code (if any) agrees → `cross_checked=true`
   - The TaskPrompt does not leak standard answers (string/number leak check)
-- [ ] S6 repairs reuse the same static validation
+- [x] S6 repairs reuse the same static validation *(`repair(..., anchor_paper=...)`)*
 
 **Acceptance**: Live: for the anchors from Phase 7, construct 2 challenges per subfield, all passing static validation; human spot-check of problem-type choice and completeness of conventions.
 
+Status: live acceptance passed (4/4 challenges pass static validation); **human spot-check pending** — review `docs/construct_eval.md` (full task prompts, rubrics, reference steps, consistency checks).
+
 Completion notes:
+- 2026-12-02: Done (pending the human spot-check). Live on `default.yaml` (Opus 5.5 constructor, Docker sandbox), one challenge from each of 4 Phase 7 anchors: all 4 passed static validation on the first submission, $0.56–0.97 each ($3.04 total), 4 graded items each, 2–3 items per challenge cross-checked by an independent method (exact master-equation / Markov-generator numerics, brute-force time optimisation, quadrature). Types: 3 modified_result, 1 modified_result + omitted_steps (k-photon loss in the quantum van der Pol oscillator; spin-echo thermometry; resetting with drift; long-chain scaling of nested resetting). Claude's preliminary physics review found no errors: e.g. the van der Pol critical distribution p(n) ∝ exp(-eta n^k/kappa) reduces at k=2 to the paper's N_a, Var and F_g, and the nested-resetting cp3 constant c = 2/sqrt(pi) equals the slope of the final Phi(u) at u=0. A dev run (Sonnet 5.5, $0.36) was refused once for three real mis-citations (equation cited in the wrong section) and fixed them. Design: the constructor sees the anchor's full parsed text (with `\tag{N}` numbers, prompt-cached, capped at `construction.max_paper_chars`), contents, macros, S1's solvability claim and recent lineage scenarios; tools `read_section` (shared with S1, `stages/paper_reader.py`), `code_exec`, `submit_challenge` (no ids/anchor fields: set in code). Static validation (`pipeline/validation.py`, also used by S6 with `anchor_paper`): schema + templates ↔ rubric, checkpoint count, the prompt must not refer to the paper (`Eq. (12)`, "the paper", arXiv, Ref.), at least one cited step, reference `answer_code` passes the rubric in a fresh sandbox, consistency check passes, cross-checks pass, citations exist in the `PaperIndex`, no answer leak, and the final answer must not be printed verbatim in the paper (recall vs derivation). Cross-checks are a new optional `ReferenceSolution.cross_checks` list (item, method, code); only passing ones set `cross_checked`, so a Rubric repair re-runs them and the flag never goes stale; the model's own `cross_checked` claims are reset. Outputs: `round_0/challenge.json`, `construction.json` (types, rationales, scenario, attempts with every refusal, outcome; written on failure too), trajectory; lineage gets the scenario summary and the anchor row's `challenge_id` (`LineageDB.assign_challenge`). Config section `construction:` (named so because `construct` clashes with pydantic's `BaseModel.construct`). CLI `physforge construct <run_dir>`; eval `tests/eval_construct.py`. Observations: the spin-echo challenge asks the same kind of quantity (saturated heat per shot at strong coupling) as the dev challenge on the same anchor — scenario memory steers the modification but not the question type; nested-resetting cp1 is a single instance of cp2 (redundant but harmless). 585 tests pass; ruff + mypy clean.
 
 ---
 

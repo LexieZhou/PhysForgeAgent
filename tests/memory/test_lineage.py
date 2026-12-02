@@ -109,3 +109,17 @@ def test_in_memory_db() -> None:
     with LineageDB(":memory:") as db:
         db.record_anchor("2412.08724v2", SHA_A, "req1")
         assert db.is_used(arxiv_id="2412.08724")
+
+
+def test_assign_challenge_fills_s1_row_then_adds_rows(db: LineageDB) -> None:
+    db.record_anchor("2412.08724v2", SHA_A, "req1", subfield="quant-ph")
+    db.assign_challenge("req1", "2412.08724", "c1")
+    db.assign_challenge("req1", "2412.08724v2", "c1")  # idempotent
+    assert [u.challenge_id for u in db.anchor_uses()] == ["c1"]
+    db.assign_challenge("req1", "2412.08724", "c2")  # a second challenge, same anchor
+    uses = db.anchor_uses()
+    assert [u.challenge_id for u in uses] == ["c1", "c2"]
+    assert uses[1].sha256 == SHA_A and uses[1].version == 2 and uses[1].subfield == "quant-ph"
+    assert db.set_quality("c2", Quality.VALIDATED) == 1
+    with pytest.raises(KeyError):
+        db.assign_challenge("other", "2412.08724", "c3")

@@ -6,8 +6,9 @@ Invariants, enforced in code before a repair is accepted:
 - a Task repair changes only the prompt: rubric and reference must be identical, and the standard
   answers are diffed explicitly (any change refuses the repair);
 - a Rubric repair changes the reference solution / rubric (standard answers may follow), and the
-  repaired challenge must pass static validation in the sandbox (reference code passes the
-  rubric, the paper-consistency check passes, no answer leaks into the prompt);
+  repaired challenge must pass the same static validation as S2 (reference code passes the
+  rubric, the paper-consistency check and cross-checks pass, no answer leaks into the prompt;
+  with ``anchor_paper``: citations exist and the final answer is not printed in the paper);
 - every defect root gets at least one change; Agent-only items are never touched.
 
 A refused submission is sent back with the reasons; after too many the stage fails.
@@ -28,6 +29,7 @@ from physforge.pipeline.artifacts import RoundPaths, save_trajectory, write_json
 from physforge.pipeline.validation import validate_challenge
 from physforge.prompts import render
 from physforge.sandbox.base import Sandbox
+from physforge.schemas.anchor import ParsedPaper
 from physforge.schemas.attribution import AttributionReport
 from physforge.schemas.challenge import (
     Challenge,
@@ -235,6 +237,7 @@ async def repair(
     client: LLMClient,
     sandbox_factory: SandboxFactory,
     paper: PaperContext | None = None,
+    anchor_paper: ParsedPaper | None = None,
     paths: RoundPaths | None = None,
     next_paths: RoundPaths | None = None,
     max_turns: int = 60,
@@ -253,7 +256,9 @@ async def repair(
         new, errors = check_scope(challenge, args, report)
         consistency = False
         if not errors:
-            v = await validate_challenge(new, sandbox_factory, timeout_s=code_timeout_s)
+            v = await validate_challenge(
+                new, sandbox_factory, timeout_s=code_timeout_s, paper=anchor_paper
+            )
             new, consistency = v.challenge, v.consistency_passed
             errors = [f"static validation: {e}" for e in v.errors]
             if not errors and AttributionLabel.RUBRIC not in {
