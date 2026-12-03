@@ -80,8 +80,8 @@ construction:              # S2 challenge construction
   max_invalid_submissions: 5
   recent_scenarios_k: 20
 
-paths:
-  runs_dir: runs
-  pools_dir: pools
-  data_dir: data
-  cache_dir: data/cache
+paths:                     # kept apart from the pilot's runs, pools and lineage memory
+  runs_dir: runs/dev
+  pools_dir: runs/dev/pools
+  data_dir: data/dev         # data/dev/lineage.db
+  cache_dir: data/cache      # the arXiv cache is shared

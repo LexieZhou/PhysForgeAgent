@@ -203,7 +203,7 @@ Completion notes:
 - After repairing `task_missing`, standard answers are unchanged; after repairing `rubric_bug`, the standard answer equals the correct value
 - Unit tests: invalid Task repairs (that change answers) are blocked; shared-cause merging logic
 
-Status: done on `configs/dev.yaml`. **Still open before pilot runs:** repeat the eval on `default.yaml` (Opus 5.5 attributor/constructor) once its solver models are set: `uv run python -m tests.eval_attribution -c configs/default.yaml`.
+Status: done on `configs/dev.yaml`. **Still open before pilot runs:** repeat the eval on `default.yaml` (Opus 5.5 attributor/constructor; solvers now set provisionally, see Phase 9): `uv run python -m tests.eval_attribution -c configs/default.yaml`.
 
 Completion notes:
 - 2026-12-01: Done. Live eval on `dev.yaml` (Sonnet 5.5 attributor/constructor, DeepSeek Flash solver, Docker sandbox): **9/9 primary labels correct** (3 Agent, 3 Rubric, 3 Task; confusion matrix in `docs/attribution_eval.md`), all 6 repairs pass their checks (Task: standard answers unchanged; Rubric: the true answers pass the repaired rubric), and every repaired challenge was fully satisfied when re-rendered in round 1; $0.90 total, $0.02–0.20 per variant. Harness: `tests/eval_attribution.py` (S3 → S4 → S5 → S6 → check repair → re-render), dry-run in `tests/test_eval_attribution.py` with scripted clients. Deviations: the 9 broken variants are 3 `rubric_bug` + 3 `task_missing` + 3 `agent_error` (sound challenge + recorded trajectories with one injected solver mistake) instead of `agent_hard`; G4 stays as the separate agent_hard challenge. `g2_spin1_chain_task_missing` also uses recorded trajectories: every number in g2 is 1, so a live solver defaults the omitted J to 1 (= the rubric's assumption) and the defect never fires (first run: "no failure"); missing conditions that work live have no natural default (g1: kappa = 3/2, g3: N = 10^6) — a rule for S2 static checks later. Bug found by the first run and fixed: `litellm.Timeout` subclasses openai's `APIConnectionError` (not litellm's) with status 408, so it was never retried and one hung request failed the stage; it is now retryable, and streams have a per-chunk idle timeout (`RoleConfig.stream_idle_timeout_s`, default 180 s → `StreamStalled`, retried) instead of waiting out the 900 s request timeout. 398 tests pass; ruff + mypy clean.
@@ -279,8 +279,8 @@ Completion notes:
 
 ## Phase 9 — End-to-end orchestrator
 
-- [ ] `pipeline/state.py`: per-challenge state machine (`ANCHORED → CONSTRUCTED → RENDERED → SCORED → ATTRIBUTED → REPAIRED → ... → FINAL`), each transition written to disk; `resume` continues from the last completed state
-- [ ] `pipeline/orchestrator.py`:
+- [x] `pipeline/state.py`: per-challenge state machine (`ANCHORED → CONSTRUCTED → RENDERED → SCORED → ATTRIBUTED → REPAIRED → ... → FINAL`), each transition written to disk; `resume` continues from the last completed state
+- [x] `pipeline/orchestrator.py`:
   - S1 → S2 → [S3 → S4 → (all satisfied → accept) | S5 → (only Agent left → unverified candidate) | S6 → back to S3], at most 3 rounds
   - Rubric/Task defects still present after 3 rounds → rejected; reissue the same request **once** with a new anchor (`reissue_count`)
   - Unverified candidate → strong_solver re-runs the failed items (Run A + Run B) → pass: validated + `rescued_by_strong_solver=true`; otherwise unverified
@@ -288,13 +288,15 @@ Completion notes:
   - Write to lineage memory (anchor, scenario summary, outcome, rejection reason)
   - Write `final.json` and copy it to `pools/<quality>/`
   - Budget: any `BudgetExceeded` → rejected(reason=budget), written to disk
-- [ ] CLI: `physforge run --subfield ... --n ...`, `physforge resume <rid>`, `physforge status <rid>`
+- [x] CLI: `physforge run --subfield ... --n ...`, `physforge resume <rid>`, `physforge status <rid>`
 
 **Acceptance**:
 - Mock end-to-end tests cover every branch: pass on first try, pass after repair, only Agent left → rescue succeeds, only Agent left → unverified, rejected after 3 rounds → reissue, budget exceeded, killed mid-run then resumed
 - Live: `physforge run --subfield quant-ph --n 1` runs to completion at < $20 per challenge
 
 Completion notes:
+- 2026-12-02: Done. Mock end-to-end tests cover every branch (`tests/pipeline/test_orchestrator.py`, 10 tests: pass on first try, pass after repair, only Agent → rescued, only Agent → unverified, rejected after 3 rounds → reissue with a new anchor, budget exceeded, killed mid-run then resumed, plus no anchor and construction failure → reissue); S1 runs for real against the offline arXiv fake, S4/labels/pools/lineage/resume are real, S2/S5/S6 are deterministic fakes. Live on `dev.yaml` (Sonnet 5.5 + DeepSeek Flash, Docker): `physforge run --subfield quant-ph --n 1` ran S1 → S2 → S3 → S4 to `validated, solved` in round 0 for **$0.46** (target < $20) in ~10 min (8 of them the solver's two runs); the S5/S6/rescue paths are covered live only by the Phase 5 eval so far. Decisions: one request builds at most one challenge; `max_rounds: 3` = at most 3 rendered rounds (0–2), defects attributed in the last round → rejected; any rejection except budget reissues once (`<rid>-re1`), excluding every earlier anchor in the chain (passed to S1's `exclude`); a budget rejection never reissues; S1 finding no anchor ends the request (`no_anchor`, no reissue); rescue = the strong solver's full Run A + Run B in `round_k/rescue/`, validated iff it satisfies every item still unsatisfied (difficulty stays the solver's); finalization re-runs the paper-consistency check in a fresh sandbox (failing → rejected). Budget: one tracker per request (S1 + its challenge), restored from `llm_calls.jsonl` on resume (`BudgetTracker.restore`), so a crash/resume cannot spend the cap twice. Each stage re-reads its inputs from disk; the orchestrator itself writes `round_k/challenge.json` and `attribution.json`, so resume never depends on stage helpers. S5/S6 now get the cited anchor sections as paper material (`materials.paper_context_for`) and S6 validates against the anchor paper. `state.json` per request (stage, round, status, anchor, challenge, labels, parent/child, history). `dev.yaml` now writes to `runs/dev`, `runs/dev/pools`, `data/dev/lineage.db` (shared arXiv cache), so dev challenges never enter the pilot pools or lineage. Observation: the live challenge (strong-coupling heat in qubit thermometry, again from 2305.03436 since the dev lineage DB is new) was solved by DeepSeek Flash in Run A — the setup spelled out much of the method; difficulty is a Phase 10 concern. 596 tests pass; ruff + mypy clean.
+- 2026-12-02: `default.yaml` solvers set provisionally (only Anthropic + DeepSeek keys exist): solver `deepseek/deepseek-flash` (effort high), strong_solver `deepseek/deepseek-v4-pro` (effort max), with DeepSeek price overrides; sandbox backend `docker` until an `E2B_API_KEY` is set. Revisit before the pilot's final runs.
 
 ---
 

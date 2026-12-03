@@ -48,6 +48,14 @@ class BudgetTracker:
         if self.spent > self.cap_usd:
             raise BudgetExceeded(self.spent, self.cap_usd)
 
+    def restore(self, cost_usd: float, *, role: str) -> None:
+        """Count a call made before a resume (from ``llm_calls.jsonl``); never raises, so the
+        next ``check()`` decides whether the cap is already reached."""
+        if cost_usd < 0:
+            raise ValueError("cost must be non-negative")
+        self._by_role[role] += cost_usd
+        self._calls[role] += 1
+
     def summary(self) -> dict[str, Any]:
         """JSON-ready breakdown for ``cost.json``."""
         return {

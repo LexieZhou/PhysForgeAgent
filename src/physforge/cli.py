@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from collections.abc import Coroutine
+from contextlib import ExitStack
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import Annotated, Any, NoReturn
 
 import typer
 import yaml
@@ -17,8 +20,10 @@ from physforge.config import Config, ConfigError, SandboxConfig, load_config
 from physforge.grading.base import GradingSpecError
 from physforge.grading.executor import grade_submission
 from physforge.llm import BudgetExceeded, BudgetTracker, CallLogger, LLMError
+from physforge.llm.base import LLMClient
 from physforge.llm.registry import client_for_role
 from physforge.pipeline.artifacts import RunPaths, load_challenge, write_json
+from physforge.pipeline.orchestrator import Orchestrator, OrchestratorError, RequestOutcome
 from physforge.sandbox import ExecResult, Sandbox, SandboxError, create_sandbox
 from physforge.sandbox.build import build_docker_image, build_e2b_template
 from physforge.schemas import Challenge, ItemScore, RunId, ScoreReport
@@ -71,28 +76,6 @@ def show_config(config: ConfigOpt = None) -> None:
         err_console.print(f"[red]{e}[/]")
         raise typer.Exit(code=2) from None
     console.print(yaml.safe_dump(cfg.model_dump(mode="json"), sort_keys=False), end="")
-
-
-@app.command()
-def run(
-    subfield: Annotated[str, typer.Option(help="Subfield name from configs/subfields.yaml.")],
-    n: Annotated[int, typer.Option(help="Number of synthesis requests.")] = 1,
-    config: ConfigOpt = None,
-) -> None:
-    """Run synthesis requests end to end."""
-    _not_implemented("run", 9)
-
-
-@app.command()
-def resume(request_id: str, config: ConfigOpt = None) -> None:
-    """Resume a request from its last completed stage."""
-    _not_implemented("resume", 9)
-
-
-@app.command()
-def status(request_id: str, config: ConfigOpt = None) -> None:
-    """Show the state of a request."""
-    _not_implemented("status", 9)
 
 
 BackendOpt = Annotated[
@@ -371,6 +354,136 @@ def paper_fetch(
     write_json(target / "parsed.json", p)
     write_json(target / "anchor.json", loaded.to_anchor())
     console.print(f"wrote {target / 'parsed.json'} and anchor.json")
+
+
+def _make_orchestrator(cfg: Config, backend: str | None, stack: ExitStack) -> Orchestrator:
+    from physforge.memory.lineage import LineageDB
+    from physforge.sources.arxiv import ArxivClient
+    from physforge.stages.s1_anchors import make_searcher
+
+    sb_cfg = _sandbox_cfg(cfg, backend)
+    if sb_cfg.backend == "local":
+        err_console.print("[red]model-written code is untrusted: use docker or e2b[/]")
+        raise typer.Exit(code=2)
+    cfg = cfg.model_copy(update={"sandbox": sb_cfg})
+    arxiv = stack.enter_context(ArxivClient(cfg.paths.cache_dir, cfg.sources))
+    lineage = stack.enter_context(LineageDB(cfg.paths.data_dir / "lineage.db"))
+
+    def sandbox_factory() -> Sandbox:
+        return create_sandbox(sb_cfg, network=False)
+
+    def client_factory(role: str, budget: BudgetTracker, log: CallLogger) -> LLMClient:
+        return client_for_role(cfg, role, budget=budget, call_log=log)  # type: ignore[arg-type]
+
+    return Orchestrator(
+        cfg,
+        lineage=lineage,
+        arxiv=arxiv,
+        sandbox_factory=sandbox_factory,
+        client_factory=client_factory,
+        searcher=make_searcher(cfg.anchors, cfg.sources, arxiv),
+    )
+
+
+def _print_outcomes(outcomes: list[RequestOutcome]) -> None:
+    table = Table(title="requests")
+    for col in ("request", "status", "stage", "challenge", "quality", "difficulty", "cost", "note"):
+        table.add_column(col)
+    for o in outcomes:
+        st = o.state
+        table.add_row(
+            o.request_id,
+            st.status,
+            f"{st.stage} (round {st.round})",
+            st.challenge_id or "-",
+            str(st.quality or "-"),
+            str(st.difficulty or "-"),
+            f"${o.cost_usd:.2f}",
+            (st.rejection_reason or "")[:80],
+        )
+    console.print(table)
+
+
+def _run_outcomes(coro: Coroutine[Any, Any, list[RequestOutcome]]) -> list[RequestOutcome]:
+    from physforge.sources.arxiv import SourceUnavailable
+
+    try:
+        return asyncio.run(coro)
+    except (LLMError, SandboxError, SourceUnavailable, OrchestratorError) as e:
+        err_console.print(f"[red]run stopped: {type(e).__name__}: {e}[/]")
+        err_console.print("[yellow]fix the cause, then continue with `physforge resume <id>`[/]")
+        raise typer.Exit(code=2) from None
+
+
+@app.command()
+def run(
+    subfield: Annotated[str, typer.Option(help="Subfield name from configs/subfields.yaml.")],
+    n: Annotated[
+        int, typer.Option(help="Number of synthesis requests (run one after another).")
+    ] = 1,
+    backend: BackendOpt = None,
+    config: ConfigOpt = None,
+) -> None:
+    """Run synthesis requests end to end (S1 -> S6, reissue once after a rejection)."""
+    cfg = _load(config)
+    try:
+        cfg.subfield(subfield)
+    except ConfigError as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=2) from None
+    outcomes: list[RequestOutcome] = []
+    with ExitStack() as stack:
+        orch = _make_orchestrator(cfg, backend, stack)
+        for _ in range(n):
+            request = orch.new_request(subfield)
+            console.print(f"request {request.request_id} -> {orch.runs_dir / request.request_id}")
+            outcomes += _run_outcomes(orch.run(request))
+    _print_outcomes(outcomes)
+
+
+@app.command()
+def resume(request_id: str, backend: BackendOpt = None, config: ConfigOpt = None) -> None:
+    """Continue a request (and its reissue) from the last completed stage."""
+    cfg = _load(config)
+    with ExitStack() as stack:
+        orch = _make_orchestrator(cfg, backend, stack)
+        if not (orch.runs_dir / request_id / "request.json").is_file():
+            err_console.print(f"[red]no request {request_id} under {orch.runs_dir}[/]")
+            raise typer.Exit(code=2)
+        outcomes = _run_outcomes(orch.resume(request_id))
+    _print_outcomes(outcomes)
+
+
+@app.command()
+def status(request_id: str, config: ConfigOpt = None) -> None:
+    """Show the state of a request and its reissues (no API calls)."""
+    from physforge.pipeline.state import load_state
+
+    cfg = _load(config)
+    rid: str | None = request_id
+    found = False
+    while rid is not None:
+        root = cfg.paths.runs_dir / rid
+        st = load_state(root)
+        if st is None:
+            break
+        found = True
+        cost = "-"
+        if (root / "cost.json").is_file():
+            cost = f"${json.loads((root / 'cost.json').read_text())['spent_usd']:.2f}"
+        console.print(
+            f"[bold]{rid}[/]: {st.status}, stage {st.stage} (round {st.round}), "
+            f"anchor {st.anchor_id or '-'}, challenge {st.challenge_id or '-'}, "
+            f"quality {st.quality or '-'}, difficulty {st.difficulty or '-'}, cost {cost}"
+        )
+        if st.rejection_reason:
+            console.print(f"  reason: {st.rejection_reason}")
+        for t in st.history[-12:]:
+            console.print(f"  {t.at:%H:%M:%S} {t.stage} r{t.round} {t.note}")
+        rid = st.child_request_id
+    if not found:
+        err_console.print(f"[red]no state for {request_id} under {cfg.paths.runs_dir}[/]")
+        raise typer.Exit(code=2)
 
 
 @app.command()

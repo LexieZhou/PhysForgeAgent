@@ -12,11 +12,12 @@ import re
 from dataclasses import dataclass, field
 
 from physforge.agent.tools import truncate_middle
-from physforge.schemas.anchor import PaperIndex
+from physforge.schemas.anchor import PaperIndex, ParsedPaper
 from physforge.schemas.attribution import EvidenceSource
 from physforge.schemas.challenge import Challenge, FunctionItem, RubricItem, TaskPrompt
 from physforge.schemas.labels import RunId
 from physforge.schemas.run import Message, ScoreReport, Trajectory
+from physforge.sources.citations import check_citation
 
 MAX_MESSAGE_CHARS = 6000
 MAX_REASONING_CHARS = 4000
@@ -51,6 +52,35 @@ class PaperContext:
                 "citations and the paper-consistency check's stated target as the paper's claims.)"
             )
         return f"[paper:excerpts]\n{self.text.strip()}"
+
+
+def paper_context_for(
+    challenge: Challenge, parsed: ParsedPaper, *, max_chars: int = 60_000
+) -> PaperContext:
+    """The anchor sections the reference solution cites (S5/S6 paper material).
+
+    Sections are taken whole (subsections included), in citation order, skipping any already
+    covered by a cited parent. A paper without usable sections contributes its opening text.
+    """
+    cites = [c for st in challenge.reference.steps for c in st.citations]
+    cites.append(challenge.reference.consistency_check.paper_location)
+    chosen: list[str] = []
+    for c in cites:
+        chk = check_citation(c, parsed.index, parsed.source_type)
+        sid = chk.section.section_id if chk.section else None
+        if sid is None and chk.equation is not None:
+            sid = chk.equation.section_id
+        if sid and sid in parsed.section_spans and sid not in chosen:
+            chosen.append(sid)
+    spans = sorted({parsed.section_spans[s] for s in chosen})
+    kept: list[tuple[int, int]] = []
+    for a, b in spans:  # drop spans inside an already kept (parent) span
+        if not any(ka <= a and b <= kb for ka, kb in kept):
+            kept.append((a, b))
+    text = "\n\n[...]\n\n".join(parsed.text[a:b] for a, b in kept) if kept else parsed.text
+    if len(text) > max_chars:
+        text = text[:max_chars] + "\n[... truncated]"
+    return PaperContext(text=text, index={challenge.anchor_ids[0]: parsed.index})
 
 
 def normalize(text: str) -> str:

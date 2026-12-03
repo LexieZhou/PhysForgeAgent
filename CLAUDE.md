@@ -60,7 +60,7 @@ Hard rules:
 
 - **Python 3.12**, dependencies managed with `uv` (`uv sync`, `uv run ...`).
 - **Provider-agnostic LLM layer**: `physforge.llm.LLMClient` protocol, implemented by a single `LiteLLMClient` for **all** roles and providers (Anthropic, OpenAI, Gemini, vLLM, ...).
-  - Role → model mapping lives only in `configs/*.yaml` (`default.yaml` = pilot; `dev.yaml` = cheap models for debugging: Sonnet 5.5 + DeepSeek; LiteLLM model strings, e.g. `anthropic/claude-opus-5-5`); **hardcoding model names in code is not allowed**.
+  - Role → model mapping lives only in `configs/*.yaml` (`default.yaml` = pilot; `dev.yaml` = cheap models for debugging: Sonnet 5.5 + DeepSeek, writing to `runs/dev`, `runs/dev/pools` and `data/dev/lineage.db` so dev challenges stay out of the pilot pools; LiteLLM model strings, e.g. `anthropic/claude-opus-5-5`); **hardcoding model names in code is not allowed**.
   - Code outside `physforge/llm/` must depend only on the `LLMClient` protocol, never import `litellm` directly.
   - A native `AnthropicClient` (official `anthropic` SDK) is a **fallback only**: add it only if the Phase 3 live checks show LiteLLM losing a Claude feature we need (see plan.md Phase 3). Before writing it, read the claude-api skill's Python README / tool-use docs — do not write SDK calls from memory.
 - **Hand-written agent loop** (`physforge.agent.loop`); no LangGraph / Agent SDK / Stirrup. The solver's tool semantics mirror Stirrup (`code_exec` + `finish`) so a `StirrupSolverBackend` can be added later (see the last Phase in plan.md).
@@ -121,8 +121,9 @@ uv run pytest -m live                     # integration tests (costs money, need
 PHYSFORGE_CONFIG=configs/dev.yaml uv run pytest -m live tests/llm -s   # same, cheap models
 uv run ruff check . && uv run ruff format .
 uv run mypy src
-uv run physforge run --subfield quant-ph --n 1        # run one synthesis request
-uv run physforge resume <request_id>
+uv run physforge run --subfield quant-ph --n 1 --backend docker   # run one synthesis request end to end
+uv run physforge resume <request_id>                 # continue after a crash / outage
+uv run physforge status <request_id>                 # stage, round, labels, cost, history (no API calls)
 uv run physforge grade <challenge.json> <submission.py>   # test the grader on its own
 uv run physforge paper fetch <arxiv_id> --crosscheck  # download + parse a paper, compare eq numbers with its PDF
 uv run physforge discover --subfield quant-ph -c configs/dev.yaml   # S1 only: find one anchor (writes lineage)

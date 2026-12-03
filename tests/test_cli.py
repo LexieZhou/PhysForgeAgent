@@ -42,8 +42,17 @@ def test_config_command_reports_errors(tmp_path) -> None:  # type: ignore[no-unt
 
 
 def test_unimplemented_command_exits_nonzero() -> None:
-    result = runner.invoke(app, ["run", "--subfield", "quant-ph"])
+    result = runner.invoke(app, ["export"])
     assert result.exit_code == 1
+
+
+def test_run_and_resume_refuse_bad_input(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    result = runner.invoke(app, ["run", "--subfield", "astro-ph"])
+    assert result.exit_code == 2 and "unknown subfield" in result.output
+    result = runner.invoke(app, ["run", "--subfield", "quant-ph", "--backend", "local"])
+    assert result.exit_code == 2 and "untrusted" in result.output
+    result = runner.invoke(app, ["status", "no-such-request"])
+    assert result.exit_code == 2 and "no state" in result.output
 
 
 def test_discover_rejects_unknown_subfield_and_local_backend(tmp_path) -> None:  # type: ignore[no-untyped-def]
