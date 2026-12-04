@@ -174,6 +174,7 @@ class NativeSolver:
                 [self._code_exec(sandbox)],
                 finish_tool=self._finish(template),
                 max_turns=self.max_turns,
+                stop_on_truncation=True,
             )
         submissions: dict[str, str] = {}
         if isinstance(result.finish_args, FinishArgs):
@@ -211,6 +212,7 @@ class NativeSolver:
                     [code_exec],
                     finish_tool=self._finish(template),
                     max_turns=self.max_turns,
+                    stop_on_truncation=True,
                 )
                 messages = result.messages
                 usage = usage + result.usage

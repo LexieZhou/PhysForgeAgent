@@ -41,9 +41,13 @@ def test_config_command_reports_errors(tmp_path) -> None:  # type: ignore[no-unt
     assert result.exit_code == 2
 
 
-def test_unimplemented_command_exits_nonzero() -> None:
-    result = runner.invoke(app, ["export"])
-    assert result.exit_code == 1
+def test_export_and_report_refuse_bad_input(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    result = runner.invoke(app, ["export", "--format", "parquet"])
+    assert result.exit_code == 2 and "unknown format" in result.output
+    result = runner.invoke(app, ["export", "--pool", "nonsense"])
+    assert result.exit_code == 2
+    result = runner.invoke(app, ["report", str(tmp_path)])
+    assert result.exit_code == 2 and "no request.json" in result.output
 
 
 def test_run_and_resume_refuse_bad_input(tmp_path) -> None:  # type: ignore[no-untyped-def]

@@ -696,19 +696,81 @@ def construct(
 
 
 @app.command()
-def report(run_dir: Path) -> None:
-    """Generate a human review report for a run."""
-    _not_implemented("report", 10)
+def report(
+    run_dir: Annotated[Path, typer.Argument(help="Run directory: runs/<request_id>.")],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", "-o", help="Output file (default: <run_dir>/report.html)."),
+    ] = None,
+) -> None:
+    """Generate the human review page for a run (HTML; reads files only, no API calls)."""
+    from physforge.report.review import ReportError, write_report
+
+    try:
+        path = write_report(run_dir, out)
+    except (ReportError, OSError, ValueError) as e:
+        err_console.print(f"[red]{e}[/]")
+        raise typer.Exit(code=2) from None
+    console.print(f"wrote {path}")
+
+
+@app.command()
+def summary(
+    runs_dir: Annotated[
+        Path | None, typer.Argument(help="Directory of runs (default: paths.runs_dir).")
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", "-o", help="Write Markdown here.")] = None,
+    config: ConfigOpt = None,
+) -> None:
+    """Aggregate statistics over all orchestrated runs (yield, labels, defects, cost)."""
+    from physforge.report.summary import load_rows, summary_markdown
+
+    cfg = _load(config)
+    text = summary_markdown(load_rows(runs_dir or cfg.paths.runs_dir))
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"wrote {out}")
+    else:
+        console.print(text, markup=False, highlight=False)
 
 
 @app.command()
 def export(
     pool: Annotated[str, typer.Option(help="validated | unverified | rejected")] = "validated",
-    fmt: Annotated[str, typer.Option("--format", help="Export format.")] = "critpt",
+    fmt: Annotated[str, typer.Option("--format", help="Export format (critpt).")] = "critpt",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", "-o", help="Output dir (default: exports/<pool>-<time>)."),
+    ] = None,
     config: ConfigOpt = None,
 ) -> None:
-    """Export a challenge pool."""
-    _not_implemented("export", 10)
+    """Export a pool as CritPt-style JSONL: public (answers withheld) + internal (with answers)."""
+    from physforge.export.critpt import export_pool, write_export
+
+    cfg = _load(config)
+    if fmt != "critpt":
+        err_console.print(f"[red]unknown format {fmt!r}; supported: critpt[/]")
+        raise typer.Exit(code=2)
+    if pool not in ("validated", "unverified", "rejected"):
+        err_console.print(f"[red]unknown pool {pool!r}[/]")
+        raise typer.Exit(code=2)
+    pool_dir = cfg.paths.pools_dir / pool
+    if not pool_dir.is_dir() or not any(pool_dir.glob("*.json")):
+        err_console.print(f"[red]pool {pool_dir} is empty[/]")
+        raise typer.Exit(code=1)
+    if pool != "validated":
+        err_console.print(f"[yellow]{pool} challenges are not for training or evaluation[/]")
+    result = export_pool(pool_dir, runs_dir=cfg.paths.runs_dir)
+    stamp = utcnow().strftime("%Y%m%dT%H%M%S")
+    target = out or cfg.paths.runs_dir.parent / "exports" / f"{pool}-{stamp}"
+    paths = write_export(result, target, pool=pool, created=utcnow().isoformat(timespec="seconds"))
+    console.print(
+        f"{len(result.challenge_ids)} challenges, {len(result.public)} rows -> "
+        + ", ".join(str(p) for p in paths)
+    )
+    console.print(
+        "[yellow]internal.jsonl contains answers and reference solutions: keep private[/]"
+    )
 
 
 def main() -> None:

@@ -131,8 +131,9 @@ uv run python -m tests.eval_anchors -c configs/default.yaml --backend docker   #
 uv run physforge construct runs/<request_id> -c configs/dev.yaml   # S2 only: build + validate one challenge
 uv run python -m tests.eval_construct -c configs/default.yaml --backend docker  # S2 live eval on S1 eval anchors
 uv run physforge solve <challenge.yaml|json> -c configs/dev.yaml   # S3 + S4 on one challenge (golden ones: tests/fixtures/golden/)
-uv run physforge report runs/<request_id>             # generate a human review report
-uv run physforge export --pool validated --format critpt
+uv run physforge report runs/<request_id>             # human review page -> runs/<request_id>/report.html
+uv run physforge summary [-o docs/pilot_summary.md]   # yield, labels, defects per round, cost over runs/
+uv run physforge export --pool validated --format critpt   # exports/<pool>-<time>/{public,internal}.jsonl
 ```
 
 ## Development conventions

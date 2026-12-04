@@ -149,3 +149,27 @@ async def test_run_checkpoints_continues_after_a_missed_item():
     traj = await solver.run_checkpoints(view, lambda i: "v")
     assert set(traj.submissions) == {"cp2", "final"}
     assert traj.stop_reason == "incomplete"
+
+
+@needs_local
+async def test_truncated_turns_end_the_item_without_a_submission():
+    from physforge.llm.base import LENGTH
+
+    ch = load_golden("g1_coupled_oscillators")
+    code = ch.reference.answer_code
+    cut = mock_text("x" * 50, stop_reason=LENGTH)
+    client = MockLLMClient(
+        [
+            cut,  # Run A: truncated -> no final submission
+            cut,  # Run B cp1: truncated -> skipped
+            mock_tool_call("finish", {"code": code}),  # cp2
+            mock_tool_call("finish", {"code": code}),  # final
+        ],
+        role="solver",
+    )
+    solver = NativeSolver(client, lambda: LocalSandbox(network=False), max_turns=5)
+    view = ch.solver_view()
+    run_a = await solver.run_whole(view)
+    assert run_a.submissions == {} and run_a.stop_reason == "truncated"
+    run_b = await solver.run_checkpoints(view, lambda item: "1.0")
+    assert set(run_b.submissions) == {"cp2", "final"} and run_b.stop_reason == "incomplete"

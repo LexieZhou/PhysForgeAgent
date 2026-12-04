@@ -221,3 +221,25 @@ async def test_rejects_bad_tool_configuration():
         await run_agent(client, start(), [FINISH], finish_tool=FINISH, max_turns=1)
     with pytest.raises(ValueError, match="max_turns"):
         await run_agent(client, start(), [], max_turns=0)
+
+
+async def test_truncation_raises_unless_asked_to_stop():
+    from physforge.llm.base import LENGTH, LLMTruncatedError
+
+    script = [mock_tool_call("echo", {"text": "a"}), mock_text("rambling...", stop_reason=LENGTH)]
+    with pytest.raises(LLMTruncatedError):
+        await run_agent(
+            MockLLMClient(list(script)), start(), [ECHO], finish_tool=FINISH, max_turns=5
+        )
+    result = await run_agent(
+        MockLLMClient(list(script)),
+        start(),
+        [ECHO],
+        finish_tool=FINISH,
+        max_turns=5,
+        stop_on_truncation=True,
+    )
+    assert result.stop_reason == "truncated" and not result.finished
+    assert result.finish_args is None and result.turns == 2
+    assert tool_results(result.messages) == ["echo:a"]  # the truncated turn is not appended
+    assert result.messages[-1].role == "tool"  # still a valid conversation to continue

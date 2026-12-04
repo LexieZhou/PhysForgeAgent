@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review — {{ d.request.request_id }}</title>
+<script>
+window.MathJax = {tex: {inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"], ["\\[", "\\]"]],
+  processEscapes: true, tags: "none"}, options: {skipHtmlTags: ["pre", "code", "script", "style", "textarea"]}};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root { --ink:#1d2129; --muted:#5f6670; --line:#e3e5e8; --bg:#fafaf9; --card:#fff; --accent:#2f5d8a;
+  --ok:#1f7a4d; --okbg:#e6f4ec; --bad:#b3261e; --badbg:#fbeaea; --warn:#8a5a00; --warnbg:#fdf3e1; }
+@media (prefers-color-scheme: dark) { :root { --ink:#e6e7e9; --muted:#a2a8b0; --line:#30343a; --bg:#15171a;
+  --card:#1c1f23; --accent:#8ab4e0; --ok:#6fcf97; --okbg:#173326; --bad:#f28b82; --badbg:#3a1d1b;
+  --warn:#f2c46b; --warnbg:#3a2e14; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 -apple-system, "Segoe UI", Inter, sans-serif; }
+.layout { display:grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 32px; padding: 28px 24px 80px; }
+nav { position: sticky; top: 24px; align-self: start; font-size: 13px; }
+nav a { display:block; color:var(--muted); text-decoration:none; padding:3px 0; }
+nav a:hover { color:var(--accent); }
+nav .id { font-weight:600; color:var(--ink); margin-bottom:10px; word-break: break-all; }
+h1 { font-size: 22px; margin: 0 0 4px; line-height:1.3; overflow-wrap: anywhere; }
+h2 { font-size: 17px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 22px 0 8px; }
+.sub { color: var(--muted); margin: 0 0 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 10px 0; }
+.grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stat { background: var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
+.stat .k { color:var(--muted); font-size:12px; text-transform: uppercase; letter-spacing:.04em; }
+.stat .v { font-size:17px; font-weight:600; }
+.badge { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:10px; }
+.ok { color:var(--ok); background:var(--okbg); } .bad { color:var(--bad); background:var(--badbg); }
+.warn { color:var(--warn); background:var(--warnbg); } .muted { color:var(--muted); }
+table { width:100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align:left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color:var(--muted); font-weight:600; font-size:12px; text-transform: uppercase; letter-spacing:.03em; }
+pre, code { font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+pre { background: var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; white-space: pre-wrap; }
+details { margin: 6px 0; } summary { cursor:pointer; color: var(--accent); font-size: 13.5px; }
+.q { margin: 8px 0; } .q b { color: var(--accent); }
+.cite { font-size: 13px; border-left: 3px solid var(--line); padding: 2px 10px; margin: 6px 0; }
+.cite.error { border-color: var(--bad); }
+.math { overflow-x: auto; }
+ul { padding-left: 20px; } li { margin: 3px 0; }
+a { color: var(--accent); }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } nav { position: static; } }
+</style>
+</head>
+<body>
+{% set ch = d.latest %}
+{% set st = d.state %}
+<div class="layout">
+<nav>
+  <div class="id">{{ d.request.request_id }}</div>
+  <a href="#summary">Summary</a>
+  <a href="#anchor">Anchor (S1)</a>
+  {% if ch %}<a href="#task">Task prompt</a><a href="#rubric">Rubric</a><a href="#reference">Reference solution</a>{% endif %}
+  {% if d.construction %}<a href="#construction">Construction (S2)</a>{% endif %}
+  {% for r in d.rounds %}<a href="#round-{{ r.k }}">Round {{ r.k }}</a>{% endfor %}
+  <a href="#cost">Cost &amp; timeline</a>
+</nav>
+<main>
+
+<h1>{% if d.construction and d.construction.scenario_summary %}{{ d.construction.scenario_summary }}{% else %}Request {{ d.request.request_id }}{% endif %}</h1>
+<p class="sub">{{ d.request.subfield }} · request {{ d.request.request_id }}{% if ch %} · challenge {{ ch.challenge_id }}{% endif %}{% if d.request.parent_request_id %} · reissue of {{ d.request.parent_request_id }}{% endif %}</p>
+
+<h2 id="summary">Summary</h2>
+<div class="grid">
+  {% set q = d.final.quality if d.final else (st.status if st else "not run (S2 only)") %}
+  <div class="stat"><div class="k">Quality</div><div class="v"><span class="badge {{ 'ok' if q == 'validated' else 'warn' if q in ('unverified', 'running') else 'bad' if q in ('rejected', 'no_anchor') else 'muted' }}">{{ q }}</span></div></div>
+  <div class="stat"><div class="k">Difficulty</div><div class="v">{{ d.final.difficulty if d.final else "—" }}</div></div>
+  <div class="stat"><div class="k">Rounds</div><div class="v">{{ d.final.rounds_used if d.final else d.rounds|length }}</div></div>
+  <div class="stat"><div class="k">Cost</div><div class="v">{{ (d.cost.spent_usd if d.cost else 0)|money }}</div></div>
+  <div class="stat"><div class="k">Types</div><div class="v" style="font-size:14px">{{ ch.problem_types|join(", ") if ch else "—" }}</div></div>
+</div>
+{% if d.final %}
+<div class="card">
+  Reference agrees with the paper: <span class="badge {{ 'ok' if d.final.reference_agrees_with_paper else 'bad' }}">{{ "yes" if d.final.reference_agrees_with_paper else "no" }}</span>
+  {% if d.final.rescued_by_strong_solver %} · <span class="badge warn">rescued by the strong solver</span>{% endif %}
+  {% if d.final.rejection_reason %}<p><b>Rejected:</b> {{ d.final.rejection_reason }}</p>{% endif %}
+</div>
+{% elif st and st.rejection_reason %}
+<div class="card"><b>{{ st.status }}:</b> {{ st.rejection_reason }}</div>
+{% endif %}
+
+<h2 id="anchor">Anchor (S1)</h2>
+{% if d.anchor %}
+<div class="card">
+  <b><a href="{{ d.arxiv_url }}">arXiv:{{ d.anchor.arxiv_id }}{% if d.anchor.version %}v{{ d.anchor.version }}{% endif %}</a></b> — {{ d.anchor.title }}<br>
+  <span class="muted">{{ d.anchor.authors|join(", ") }} · {{ d.anchor.journal_ref or (("doi:" ~ d.anchor.doi) if d.anchor.doi else "unpublished preprint") }} · source: {{ d.anchor.source_type }}</span>
+  <details><summary>Abstract</summary><p>{{ d.anchor.abstract }}</p></details>
+</div>
+{% endif %}
+{% if d.discovery %}
+  {% if d.discovery.selected %}
+  {% set sel = d.discovery.selected %}
+  <table><tr><th>Check</th><th>Result</th><th>Basis</th><th>Reason</th></tr>
+  {% for name, r in sel.checks.results.items() %}
+  <tr><td>{{ name }}</td><td><span class="badge {{ 'ok' if r.passed else 'bad' }}">{{ "PASS" if r.passed else "FAIL" }}</span></td><td class="muted">{{ r.basis or "" }}</td><td>{{ r.reason }}</td></tr>
+  {% endfor %}</table>
+  {% if sel.solvability %}
+  <div class="card"><b>Solvability target:</b> {{ sel.solvability.target_result }}
+    {% set cv = citation_view(sel.solvability.citation, d.parsed) %}
+    <div class="cite {{ 'error' if cv.status == 'error' else '' }}">{{ cv.text }}{% if cv.section_title %} · {{ cv.section_title }}{% endif %}{% if cv.equation_latex %}<div class="math">$${{ cv.equation_latex }}$$</div>{% endif %}</div>
+    <p class="muted">{{ sel.solvability.method_sketch }}</p></div>
+  {% endif %}
+  <p class="muted">Why this anchor: {{ d.discovery.selection_reason or "—" }} · {{ d.discovery.attempts }}/{{ d.discovery.max_attempts }} attempts, {{ d.discovery.turns }} turns</p>
+  {% else %}
+  <div class="card"><span class="badge bad">{{ d.discovery.outcome }}</span> {{ d.discovery.failure_reason }}</div>
+  {% endif %}
+  {% if d.discovery.rejected_candidates %}
+  <details><summary>{{ d.discovery.rejected_candidates|length }} other candidate(s)</summary><ul>
+  {% for c in d.discovery.rejected_candidates %}<li><b>{{ c.arxiv_id }}</b> ({{ c.status }}, {{ c.stage }}): {{ c.reason }}</li>{% endfor %}</ul></details>
+  {% endif %}
+  <details><summary>Search log ({{ d.discovery.search_log|length }} steps)</summary><ol>
+  {% for e in d.discovery.search_log %}<li><code>{{ e.tool }}</code> {{ e.arguments|pretty }} {% if not e.ok %}<span class="badge bad">error</span>{% endif %} <span class="muted">{{ e.summary }}</span></li>{% endfor %}</ol></details>
+{% else %}
+<p class="muted">No S1 record in this run.</p>
+{% endif %}
+
+{% if ch %}
+<h2 id="task">Task prompt <span class="muted" style="font-weight:400">(exactly what the solver sees; round {{ ch.round }})</span></h2>
+<div class="card">
+  <p>{{ ch.task.setup }}</p>
+  <h3>Conventions</h3>
+  <ul><li><b>Units:</b> {{ ch.task.conventions.units }}</li><li><b>Signs:</b> {{ ch.task.conventions.signs }}</li>
+  <li><b>Normalization:</b> {{ ch.task.conventions.normalization }}</li>{% for o in ch.task.conventions.other %}<li>{{ o }}</li>{% endfor %}</ul>
+  <h3>Questions</h3>
+  {% for cp in ch.task.checkpoints %}<p class="q"><b>{{ cp.item_id }}.</b> {{ cp.question }}</p>{% endfor %}
+  <p class="q"><b>final.</b> {{ ch.task.challenge_question }}</p>
+  <details><summary>Answer templates</summary>
+  {% for t in ch.task.answer_templates %}<pre>{{ t.signature }}
+    """{{ t.docstring }}"""   # {{ t.answer_form }}</pre>{% endfor %}</details>
+</div>
+
+<h2 id="rubric">Rubric <span class="muted" style="font-weight:400">(hidden)</span></h2>
+{% for item in ch.rubric.items %}
+<div class="card">
+  <b>{{ item.item_id }}</b> <span class="muted">· {{ item.form }}</span>
+  {% if item.cross_checked %} <span class="badge ok">cross-checked</span> <span class="muted">{{ item.cross_check_method }}</span>{% endif %}
+  <p class="muted" style="margin:4px 0">{{ question_of(ch, item.item_id) }}</p>
+  {% for row in spec_rows(item) %}
+  <div>{% if row.latex %}<span class="math">$${{ row.latex }}$$</span>{% endif %}<code>{{ row.answer }}</code> <span class="muted">· {{ row.tol }}{% if row.extra %} · {{ row.extra }}{% endif %}</span></div>
+  {% endfor %}
+  {% set frows = function_rows(item) %}
+  {% if frows %}
+  <table><tr><th>Test input</th><th>Expected output</th></tr>{% for a, o in frows %}<tr><td><code>{{ a }}</code></td><td><code>{{ o }}</code></td></tr>{% endfor %}</table>
+  <details><summary>reference_impl</summary><pre>{{ item.reference_impl }}</pre></details>
+  {% endif %}
+</div>
+{% endfor %}
+
+<h2 id="reference">Reference solution <span class="muted" style="font-weight:400">(hidden)</span></h2>
+{% for s in ch.reference.steps %}
+<div class="card">
+  <b>{{ s.step_id }}</b>{% for item, sid in ch.reference.answer_steps.items() if sid == s.step_id %} <span class="badge ok">→ {{ item }}</span>{% endfor %}
+  <p>{{ s.description }}</p>
+  {% if s.latex %}<div class="math">$${{ s.latex }}$$</div>{% endif %}
+  {% for c in s.citations %}{% set cv = citation_view(c, d.parsed) %}
+  <div class="cite {{ 'error' if cv.status == 'error' else '' }}">📄 {{ cv.text }}{% if cv.section_title %} · <i>{{ cv.section_title }}</i>{% endif %}
+    {% if cv.status != 'ok' %} <span class="badge {{ 'bad' if cv.status == 'error' else 'warn' }}">{{ cv.status }}</span>{% endif %}
+    {% if cv.equation_latex %}<div class="math">$${{ cv.equation_latex }}$$</div>{% endif %}
+    {% for e in cv.errors %}<div class="muted">{{ e }}</div>{% endfor %}</div>
+  {% endfor %}
+  {% if s.assumptions %}<p class="muted">Assumptions: {{ s.assumptions|join("; ") }}</p>{% endif %}
+  {% if s.code %}<details><summary>code</summary><pre>{{ s.code }}</pre></details>{% endif %}
+</div>
+{% endfor %}
+{% set cc = ch.reference.consistency_check %}
+<div class="card"><b>Paper-consistency check.</b> {{ cc.description }}
+  {% set cv = citation_view(cc.paper_location, d.parsed) %}
+  <div class="cite {{ 'error' if cv.status == 'error' else '' }}">Paper: <code>{{ cc.paper_target }}</code> · {{ cv.text }}{% if cv.equation_latex %}<div class="math">$${{ cv.equation_latex }}$$</div>{% endif %}</div>
+  <details><summary>check code</summary><pre>{{ cc.code }}</pre></details></div>
+{% for x in ch.reference.cross_checks %}
+<details><summary>Cross-check for {{ x.item_id }}: {{ x.method }}</summary><pre>{{ x.code }}</pre></details>
+{% endfor %}
+<details><summary>answer_code (reference implementation of every answer function)</summary><pre>{{ ch.reference.answer_code }}</pre></details>
+{% endif %}
+
+{% if d.construction %}
+{% set c = d.construction %}
+<h2 id="construction">Construction (S2)</h2>
+<div class="card">
+  <p><b>{{ c.problem_types|join(", ") }}.</b> {{ c.problem_type_rationale }}</p>
+  <p><b>Checked against the paper:</b> {{ c.paper_check_rationale }}</p>
+  <p class="muted">{{ c.attempts }} submission(s), {{ c.rejected_attempts|length }} refused · {{ c.turns }} turns · {{ c.n_citations }} citations · model {{ c.model }}</p>
+  {% for a in c.rejected_attempts %}<details><summary>Refused submission {{ loop.index }}</summary><pre>{{ a }}</pre></details>{% endfor %}
+</div>
+{% endif %}
+
+{% for r in d.rounds %}
+<h2 id="round-{{ r.k }}">Round {{ r.k }}</h2>
+{% if r.scores %}
+<table><tr><th>Item</th><th>Run</th><th>Result</th><th>Detail</th></tr>
+{% for s in r.scores.scores %}<tr><td>{{ s.item_id }}</td><td>{{ s.run }}</td><td><span class="badge {{ 'ok' if s.passed else 'bad' }}">{{ "PASS" if s.passed else "FAIL" }}</span></td><td class="muted">{{ s.detail }}</td></tr>{% endfor %}
+</table>
+<p class="muted">Difficulty this round: {{ r.scores.difficulty() }} · unsatisfied: {{ r.scores.unsatisfied_items()|join(", ") or "none" }}</p>
+{% endif %}
+{% for run in r.runs %}
+<details><summary>{{ run.label }} — {{ run.model }}, {{ run.turns }} turns, {{ run.code_execs }} code runs, {{ run.stop_reason }}</summary>
+  {% for item, code in run.submissions.items() %}<p><b>Submitted {{ item }}</b></p><pre>{{ code }}</pre>{% endfor %}
+  {% if run.final_text %}<p><b>Last message</b></p><pre>{{ run.final_text }}</pre>{% endif %}
+</details>
+{% endfor %}
+{% if r.attribution %}
+<h3>Attribution (S5)</h3>
+{% for a in r.attribution.attributions %}
+<div class="card"><b>{{ a.item_id }}</b>: {% for l in a.labels %}<span class="badge {{ 'warn' if l == 'Agent' else 'bad' }}">{{ l }}</span> {% endfor %}
+  <span class="muted">primary {{ a.primary_cause }} · {{ a.corrective_action }}{% if a.root_cause_item_id %} · root {{ a.root_cause_item_id }}{% endif %} · tie-break {{ a.tie_break_applied }}</span>
+  <p>{{ a.justification }}</p>
+  <ul>{% for e in a.evidence %}<li><span class="muted">[{{ e.source }} · {{ e.locator }} · supports {{ e.supports }}]</span> “{{ e.quote_or_value }}”</li>{% endfor %}</ul></div>
+{% endfor %}
+{% endif %}
+{% if r.repair %}
+<h3>Repair (S6) → round {{ r.repair.to_round }}</h3>
+<div class="card"><ul>{% for c in r.repair.changes %}<li><b>{{ c.label }}</b> fix of {{ c.defect_item_id }} ({{ c.target }}): {{ c.summary }}</li>{% endfor %}</ul>
+  <p class="muted">Changed: {{ r.repair.changed_paths|join(", ") }}{% if r.repair.answer_changes %} · standard answers changed: {{ r.repair.answer_changes|map(attribute="item_id")|join(", ") }}{% endif %} · {{ r.repair.attempts }} attempt(s)</p></div>
+{% endif %}
+{% if r.rescue_scores %}
+<h3>Rescue by the strong solver</h3>
+<table><tr><th>Item</th><th>Run</th><th>Result</th><th>Detail</th></tr>
+{% for s in r.rescue_scores.scores %}<tr><td>{{ s.item_id }}</td><td>{{ s.run }}</td><td><span class="badge {{ 'ok' if s.passed else 'bad' }}">{{ "PASS" if s.passed else "FAIL" }}</span></td><td class="muted">{{ s.detail }}</td></tr>{% endfor %}</table>
+{% for run in r.rescue_runs %}<details><summary>{{ run.label }} — {{ run.model }}, {{ run.turns }} turns</summary>{% for item, code in run.submissions.items() %}<p><b>{{ item }}</b></p><pre>{{ code }}</pre>{% endfor %}</details>{% endfor %}
+{% endif %}
+{% endfor %}
+
+<h2 id="cost">Cost &amp; timeline</h2>
+{% if d.cost %}
+<table><tr><th>Role</th><th>Calls</th><th>Cost</th></tr>
+{% for role, v in d.cost.by_role.items() %}<tr><td>{{ role }}</td><td>{{ v.calls }}</td><td>{{ v.cost_usd|money }}</td></tr>{% endfor %}
+<tr><td><b>Total</b> (cap {{ d.cost.cap_usd|money }})</td><td></td><td><b>{{ d.cost.spent_usd|money }}</b></td></tr></table>
+{% endif %}
+{% if st %}
+<table><tr><th>Time (UTC)</th><th>Stage</th><th>Round</th><th>Note</th></tr>
+{% for t in st.history %}<tr><td>{{ t.at.strftime("%Y-%m-%d %H:%M:%S") }}</td><td>{{ t.stage }}</td><td>{{ t.round }}</td><td class="muted">{{ t.note }}</td></tr>{% endfor %}</table>
+{% endif %}
+</main>
+</div>
+</body>
+</html>

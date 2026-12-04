@@ -22,3 +22,6 @@ build/
 
 # OS
 .DS_Store
+
+# Dataset exports (internal.jsonl contains answers)
+exports/

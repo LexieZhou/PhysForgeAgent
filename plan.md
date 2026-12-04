@@ -302,14 +302,17 @@ Completion notes:
 
 ## Phase 10 — Pilot run + review report + export
 
-- [ ] `report/`: `physforge report runs/<rid>` generates a single HTML/Markdown review page: the challenge (rendered LaTeX), rubric, reference solution (with paper citations linking to arXiv), per-round solver summaries and scores, attribution and repair records, cost
-- [ ] First inspect the schema of the CritPt HF dataset (`CritPt-Benchmark/CritPt`), then write `export/critpt.py`: export CritPt-style JSONL / HF dataset from the pools (a public version without hidden reference solutions + an internal version with them)
-- [ ] Pilot: ~3 requests each for `quant-ph` and `stat-mech`
-- [ ] Write `docs/pilot_report.md`: yield, quality/difficulty distribution, Rubric/Task defects per round (compared with WorkGenesis's 1.66/0.92 → 0), average cost, issues found in human spot-checks, next improvements
+- [x] `report/`: `physforge report runs/<rid>` generates a single HTML/Markdown review page: the challenge (rendered LaTeX), rubric, reference solution (with paper citations linking to arXiv), per-round solver summaries and scores, attribution and repair records, cost
+- [x] First inspect the schema of the CritPt HF dataset (`CritPt-Benchmark/CritPt`), then write `export/critpt.py`: export CritPt-style JSONL / HF dataset from the pools (a public version without hidden reference solutions + an internal version with them)
+- [x] Pilot: ~3 requests each for `quant-ph` and `stat-mech`
+- [x] *(draft; human spot-check table to fill)* Write `docs/pilot_report.md`: yield, quality/difficulty distribution, Rubric/Task defects per round (compared with WorkGenesis's 1.66/0.92 → 0), average cost, issues found in human spot-checks, next improvements
 
 **Acceptance**: at least 1–2 validated challenges per subfield; human review confirms the physics is correct, answers are auto-gradable, and citations are accurate.
 
+Status: everything built and the pilot ran; **acceptance pending the human review** (fill the spot-check table in `docs/pilot_report.md` from the review pages `runs/<request_id>/report.html`). The count part is met: 3 validated challenges per subfield (needed 1–2).
+
 Completion notes:
+- 2026-12-03 (pending human review): Pilot on `default.yaml` (Opus 5.5 constructor/attributor, provisional DeepSeek Flash/V4 Pro solvers, Docker): 6 requests → **6 validated** (3 quant-ph, 3 stat-mech), 5 `solved` + 1 `hard`, 0 rescued, 0 reissues; **$9.19 total, $1.53 per challenge**; median 26 min per request. Every challenge passed S2 validation on its first submission. Main finding: the challenges are too easy for the solver — fully specified models plus numeric answers at fixed parameters let the solver compute instead of derive (Run A 9–36 turns, all but one solved); the one `hard` challenge asks for a singularity's subleading constant as a function of a parameter. So S5/S6 never ran and the WorkGenesis defect comparison (1.66/0.92 → 0) is not meaningful yet (round 0: 0.00/0.00). Next: raise difficulty at construction time (brute-force-resistant answer types + a solver probe that sends "solved in Run A" drafts back), a stronger probe solver, problem-type steering, one lineage DB (two pilot anchors were reused from the evals by design). Bug found and fixed: a solver turn hitting `max_tokens` crashed the request (`LLMTruncatedError`); `run_agent(stop_on_truncation=True)` now ends that solver run without a submission (test first), and the stopped request was resumed with `physforge resume`. Built: `physforge report <run>` (single HTML page, MathJax; citations resolved against the paper index with the cited equation shown; aligned equations wrapped; checked in the browser — renders with 0 MathJax errors), `physforge export` (CritPt schema checked against the public `CritPt-Benchmark/CritPt` dataset: 70 `main` rows, answers withheld; we export one row per graded item, `checkpoint` rows as an extension; `public.jsonl` withholds answers exactly like CritPt and names no source paper, `internal.jsonl` has runnable `answer()` code, the standard answer, the grading spec and metadata; JSONL + dataset card since pyarrow is not installed; `exports/` git-ignored), `physforge summary` (yield, labels, defects per round, cost, time). 615 tests pass; ruff + mypy clean.
 
 ---
 

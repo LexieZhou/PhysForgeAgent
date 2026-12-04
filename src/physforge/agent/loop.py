@@ -18,11 +18,11 @@ from typing import Literal
 from pydantic import BaseModel
 
 from physforge.agent.tools import Tool, ToolOutcome, truncate_middle
-from physforge.llm.base import LLMClient
+from physforge.llm.base import LLMClient, LLMTruncatedError
 from physforge.schemas.labels import RunId
 from physforge.schemas.run import Message, ToolCall, Trajectory, Usage
 
-AgentStop = Literal["finished", "end_turn", "max_turns"]
+AgentStop = Literal["finished", "end_turn", "max_turns", "truncated"]
 
 DEFAULT_MAX_TOOL_OUTPUT_CHARS = 20_000
 ERROR_PREFIX = "ERROR: "
@@ -82,7 +82,12 @@ async def run_agent(
     max_turns: int,
     finish_tool: Tool | None = None,
     max_tool_output_chars: int = DEFAULT_MAX_TOOL_OUTPUT_CHARS,
+    stop_on_truncation: bool = False,
 ) -> AgentResult:
+    """Run the loop. With ``stop_on_truncation`` a model turn that hits ``max_tokens`` ends the
+    run with ``stop_reason="truncated"`` (the truncated turn is not appended; it was billed and
+    logged by the client), instead of raising :class:`LLMTruncatedError`. The solver uses this:
+    a runaway turn is the solver's failure on that item, not a pipeline error."""
     if max_turns < 1:
         raise ValueError("max_turns must be >= 1")
     by_name = {t.name: t for t in tools}
@@ -97,7 +102,14 @@ async def run_agent(
     conversation = list(messages)
     result = AgentResult(messages=conversation, stop_reason="max_turns")
     for _ in range(max_turns):
-        resp = await client.complete(conversation, tools=specs)
+        try:
+            resp = await client.complete(conversation, tools=specs)
+        except LLMTruncatedError:
+            if not stop_on_truncation:
+                raise
+            result.turns += 1
+            result.stop_reason = "truncated"
+            return result
         result.turns += 1
         result.usage = result.usage + resp.usage
         conversation.append(resp.message)
