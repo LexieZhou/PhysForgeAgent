@@ -38,7 +38,21 @@ Every answer is obtained by calling the answer function in a sandbox and graded 
 - `consistency_check`: Python that **exits 0 iff your reference agrees with the paper** in the sense of your problem type (e.g. evaluate your general formula with the condition reverted and `assert` it matches the paper's printed value or expression; or apply your method to the paper's example). It must compute, not just assert constants. `paper_target` is the paper's value/expression as printed, `paper_location` where it is printed (a citation, checked).
 - `cross_checks` (best effort, optional): for items that can be recomputed by an **independent** method (closed form vs numerics, another representation, a limiting case), a Python script that exits 0 iff the two methods agree. Passing cross-checks mark the item `cross_checked`; a failing one is an error, so fix the disagreement or drop the cross-check. Do not set `cross_checked` in the rubric yourself.
 
-## 5. Quality bar
+## 5. Difficulty
+
+The solver has a sandbox and will brute-force anything it can: it simulates, diagonalizes, integrates and optimizes numerically. A fully specified model with a final answer that is a number at fixed parameter values tests computation, not a research-level derivation — the solver will compute it. Make the final answer one that needs the derivation:
+
+- **Brute-force-resistant answers.** Prefer:
+  - a closed form over the parameters (`symbolic`), or a `function` whose `test_inputs` include regimes where direct numerics fail or are far too slow (close to a critical point or singularity, very large N or long times, exponentially small quantities, nearly cancelling terms) — your `reference_impl` uses the analytic result there;
+  - asymptotic coefficients, subleading constants, scaling exponents and amplitudes, limits, exact thresholds — quantities numerics only estimate roughly — with tolerances tight enough that a rough estimate fails.
+- **Avoid**: a single number at fixed parameters that a simulation reproduces to the tolerance; an optimum found by scanning; a quantity obtained by substituting into formulas the setup already gives; a standard textbook result.
+- **Do not hand over the method.** State the model and the quantity; leave the key idea (the paper's transformation, mapping, ansatz, resummation, approximation scheme) for the solver to find. Checkpoints may lead toward it; the setup should not spell it out.
+- **Hard must not mean ambiguous, obscure or huge**: keep standard conventions, every needed condition, and a problem solvable in well under an hour.
+{% if probe %}
+- **Difficulty probe.** After your submission passes validation, an independent solver attempts it once from the task prompt alone (no checkpoints). If it solves it, you get its approach back and must harden the challenge (up to {{ probe.max_hardening_rounds }} time{{ "s" if probe.max_hardening_rounds != 1 else "" }}).
+{% endif %}
+
+## 6. Quality bar
 
 - Research level: the final answer needs several non-trivial steps that combine physics insight with calculation; checkpoints guide but do not give it away.
 - Solvable: a strong solver with the sandbox can do it in well under an hour of compute; no huge simulations.

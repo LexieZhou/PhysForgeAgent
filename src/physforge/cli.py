@@ -606,6 +606,10 @@ def construct(
     record: Annotated[
         bool, typer.Option(help="Record the scenario and challenge in lineage memory.")
     ] = True,
+    probe: Annotated[
+        bool | None,
+        typer.Option(help="Difficulty probe (default: construction.probe.enabled)."),
+    ] = None,
     backend: BackendOpt = None,
     config: ConfigOpt = None,
 ) -> None:
@@ -641,7 +645,23 @@ def construct(
     def sandbox_factory() -> Sandbox:
         return create_sandbox(sb_cfg, network=False)
 
+    pcfg = cfg.construction.probe
+    probe_solver = None
+    if pcfg.enabled if probe is None else probe:
+        probe_client = client_for_role(
+            cfg, pcfg.role, budget=budget, call_log=CallLogger(run.llm_calls)
+        )
+        probe_solver = NativeSolver(
+            probe_client,
+            sandbox_factory,
+            max_turns=cfg.pipeline.solver_max_turns,
+            code_timeout_s=sb_cfg.timeout_s,
+            grading_timeout_s=sb_cfg.timeout_s,
+        )
+
     console.print(f"constructor {client.model}: challenge {cid} from {found.anchor.arxiv_id}")
+    if probe_solver is not None:
+        console.print(f"difficulty probe: {probe_solver.model}")
     try:
         with LineageDB(lineage_db or cfg.paths.data_dir / "lineage.db") as lineage:
             result = asyncio.run(
@@ -662,6 +682,7 @@ def construct(
                     max_turns=cfg.pipeline.agent_max_turns,
                     code_timeout_s=sb_cfg.timeout_s,
                     write_lineage=record,
+                    probe=probe_solver,
                 )
             )
     except BudgetExceeded as e:
@@ -689,6 +710,12 @@ def construct(
             "yes" if item.cross_checked else "",
         )
     console.print(table)
+    if rec.probes:
+        solved = ", ".join(
+            "solved" if p.solved else "not solved" if p.submitted else "no submission"
+            for p in rec.probes
+        )
+        console.print(f"difficulty probes: {solved}; hardening rounds {rec.hardening_rounds}")
     console.print(
         f"attempts {rec.attempts} ({len(rec.rejected_attempts)} refused), turns {rec.turns}, "
         f"cost ${budget.spent:.4f} -> {run.round(cid, 0).challenge}"

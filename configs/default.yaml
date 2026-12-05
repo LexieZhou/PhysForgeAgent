@@ -84,6 +84,13 @@ construction:              # S2 challenge construction
   max_section_chars: 12000
   max_invalid_submissions: 5
   recent_scenarios_k: 20
+  probe:                   # difficulty probe: a solver attempts each validated submission (Run A)
+    enabled: true
+    role: solver           # solver | strong_solver
+    max_hardening_rounds: 2   # a probe-solved challenge goes back to the constructor this often
+    extra_turns_per_round: 30
+    if_still_solved: accept   # accept (flagged probe_solved) | reject (S2 fails -> reissue)
+    retries_without_submission: 1   # re-probe when the solver submits nothing (truncated)
 
 paths:
   runs_dir: runs

@@ -154,9 +154,11 @@ class Pipeline(Orchestrator):
         self.golden, self.attribution, self.repaired = golden, attribution, repaired
         self.fail_construct = fail_construct
         self.calls: dict[str, int] = {"construct": 0, "render": 0, "attribute": 0, "repair": 0}
+        self.probes: list[Any] = []  # S2's difficulty-probe solver, as construct() would get it
 
     async def construct(self, ctx: Ctx) -> Challenge:
         self.calls["construct"] += 1
+        self.probes.append(self.probe_solver(ctx))
         if self.fail_construct > 0:
             self.fail_construct -= 1
             raise ConstructionError("5 invalid submissions; last: consistency check failed")
@@ -262,6 +264,29 @@ async def test_pass_on_first_try(tmp_path: Path):
     [use] = db.anchor_uses()
     assert use.challenge_id == st.challenge_id and use.quality == Quality.VALIDATED
     assert orch.calls == {"construct": 1, "render": 1, "attribute": 0, "repair": 0}
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_difficulty_probe_solver_follows_the_config(tmp_path: Path, enabled: bool):
+    cfg = config(tmp_path)
+    probe = cfg.construction.probe.model_copy(update={"enabled": enabled, "role": "strong_solver"})
+    cfg = cfg.model_copy(
+        update={"construction": cfg.construction.model_copy(update={"probe": probe})}
+    )
+    gold = answers("g1_coupled_oscillators")
+    orch, _ = make(
+        tmp_path,
+        {"constructor": [s1_script()]},
+        {"solver": gold, "strong_solver": gold},
+        cfg=cfg,
+    )
+    [out] = await orch.run(orch.new_request("quant-ph"))
+    assert out.state.quality == Quality.VALIDATED
+    [solver] = orch.probes
+    if enabled:  # the probe role's solver, built through the solver factory
+        assert isinstance(solver, FakeSolver) and solver.role == "strong_solver"
+    else:
+        assert solver is None
 
 
 async def test_pass_after_repair(tmp_path: Path):

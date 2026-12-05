@@ -105,6 +105,57 @@ All 6 challenges are `modified_result`. The constructor never chose `method_on_s
 5. Then re-run the pilot and the WorkGenesis comparison once challenges fail often enough for
    S5/S6 to matter.
 
+## Re-run with difficulty guidance + probe (Phase 10b, 2026-12-04)
+
+Same setup (Opus 5.5 constructor/attributor, DeepSeek Flash solver, DeepSeek V4 Pro strong solver,
+Docker), plus the constructor's Difficulty section and the S2 difficulty probe (probe = the solver,
+2 hardening rounds, accept if still solved). Full numbers: `docs/pilot2_summary.md`. The first
+request ran before the "retry a probe without a submission" fix; the other five after it. The
+Anthropic credit ran out once mid-pilot; the stopped requests were resumed with `physforge resume`.
+
+| | Phase 10 | Phase 10b |
+|---|---|---|
+| Run A solved the final answer | 5 / 6 | **3 / 6** |
+| Difficulty hard / unsolved | 1 / 0 | **2 / 1** |
+| Quality | 6 validated | 5 validated (1 rescued by the strong solver), 1 unverified |
+| S5 attribution ran | never | 2 challenges, all Agent labels |
+| Rubric / Task defects, round 0 | 0.00 / 0.00 | 0.00 / 0.00 (S6 still never ran) |
+| Cost per validated challenge | $1.53 | **$4.63** (constructor $16.77 of $23.16) |
+| Wall-clock per request | median 26 min | **median 147 min**, max 244 min |
+
+| request | scenario | probe trail | difficulty | quality |
+|---|---|---|---|---|
+| quant-ph-20261204T020544-821b | qubit thermometer, strong-coupling asymptotics of absorbed heat (2nd fractional-power coefficient) | solved → solved → not solved* | solved | validated |
+| quant-ph-20261204T031823-dd9f | seeded SU(1,1) interferometer with asymmetric loss: QFI, two critical idler transmissions | no submission → no submission | **hard** | validated |
+| quant-ph-20261204T055233-2b96 | Rabi-driven qubit with thermal damping and Pauli dephasing, thermofield double | solved → solved → solved (accepted, flagged) | solved | validated (rescued) |
+| stat-mech-20261204T032512-3b37 | look-ahead exclusion process on a ring with Arrhenius rates | solved → solved → no submission → no submission | **hard** | validated |
+| stat-mech-20261204T083409-f21f | Brownian gyrator: large deviations of the heat flux, SCGF and its cutoffs | no submission → solved → no submission → no submission | **unsolved** | unverified |
+| stat-mech-20261204T123749-b352 | harmonic trap with Ornstein-Uhlenbeck stiffness: stationary autocorrelation | not solved | solved | validated |
+
+\* truncated probe run, counted as "not solved" before the fix.
+
+Findings:
+
+1. **Difficulty went up**: Run A failures 1/6 → 3/6; the constructor hardened 4 of 6 challenges
+   (7 rounds in all) toward asymptotic coefficients, closed forms over parameters and thresholds.
+2. **The probe agrees with S3's Run A on 4 of 6.** Two false negatives (821b: truncated, before the
+   fix; b352: one unsuccessful sample that S3's Run A then solved) — a single probe sample is noisy.
+   2b96 stayed solvable after two hardening rounds (accepted, flagged).
+3. **S5 ran for the first time**, on 2 challenges, and labelled every unsatisfied item Agent with
+   trajectory evidence (e.g. the solver computed the right value numerically, then submitted a
+   wrong closed form). One was rescued by the strong solver; the other (f21f) is unverified — the
+   strong solver also missed cp2/cp3 with *different* wrong values, so a human should check whether
+   f21f's checkpoints are ambiguous (a Task defect the attributor missed) before trusting the Agent
+   labels. No Rubric/Task defect was found, so S6 and the WorkGenesis comparison are still untested
+   on natural defects.
+4. **Cost and time roughly tripled / sextupled**: hardening is constructor work (Opus), and probes
+   plus harder S3 runs take long (40-turn solver runs that end without a submission).
+
+Next: probe twice and harden only if both solve (or on majority), so one lucky failure does not
+let an easy challenge through; spot-check f21f; use a frontier probe/solver (OpenAI and Gemini keys
+now exist) so "hard" means hard for a frontier model; mutation tests on these challenges to
+measure S5/S6 on Rubric/Task defects.
+
 ## Human spot-check (to fill in)
 
 | request | physics correct | auto-gradable | citations accurate | notes |

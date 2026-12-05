@@ -165,6 +165,34 @@ class AnchorsConfig(_Strict):
     max_judgments_per_candidate: int = Field(default=2, ge=1)
 
 
+class ProbeConfig(_Strict):
+    """S2 difficulty probe: a solver attempts Run A on each validated submission; a solved one is
+    sent back to the constructor to be hardened."""
+
+    enabled: bool = False
+    role: Literal["solver", "strong_solver"] = Field(
+        default="solver", description="the solver role that probes"
+    )
+    max_hardening_rounds: int = Field(
+        default=2, ge=0, description="times a solved challenge is sent back to be hardened"
+    )
+    extra_turns_per_round: int = Field(
+        default=30, ge=0, description="constructor turns added per hardening round"
+    )
+    if_still_solved: Literal["accept", "reject"] = Field(
+        default="accept", description="after the last round: keep (flagged) or fail S2"
+    )
+    max_feedback_chars: int = Field(
+        default=4000, ge=500, description="cap on each solver excerpt shown to the constructor"
+    )
+    retries_without_submission: int = Field(
+        default=1,
+        ge=0,
+        description="re-probes when the probe solver submits nothing (truncated, out of turns): "
+        "no submission says nothing about difficulty",
+    )
+
+
 class ConstructConfig(_Strict):
     """S2 challenge construction."""
 
@@ -174,6 +202,7 @@ class ConstructConfig(_Strict):
     max_section_chars: int = Field(default=12000, ge=1000, description="read_section page size")
     max_invalid_submissions: int = Field(default=5, ge=1)
     recent_scenarios_k: int = Field(default=20, ge=0)
+    probe: ProbeConfig = Field(default_factory=ProbeConfig)
 
 
 class PathsConfig(_Strict):

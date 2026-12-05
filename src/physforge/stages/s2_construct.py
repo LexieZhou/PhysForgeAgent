@@ -13,6 +13,15 @@ submission is sent back with every error (counted against the budget like any ca
   exists in the paper's index, no standard answer leaks into the prompt, and the final answer is
   not printed verbatim in the paper.
 
+With a difficulty probe (a :class:`SolverBackend`), every submission that passes validation is
+attempted once by the probe solver (Run A on its ``SolverView``, graded in a fresh sandbox; a run
+with no submission is inconclusive and is retried ``cfg.probe.retries_without_submission`` times). A
+solved one is sent back with the solver's approach to be hardened, up to
+``cfg.probe.max_hardening_rounds`` times; after that it is accepted (``probe_solved``) or the
+stage fails, per ``cfg.probe.if_still_solved``. Hardening requests are not refusals: they do not
+count against ``max_invalid_submissions``. Every probe is recorded in ``construction.json`` with its
+trajectory in ``probe_<k>.trajectory.jsonl``.
+
 Ids, the anchor and the round are set in code, never by the model. On success the challenge is
 written to ``challenge_<cid>/round_0/challenge.json`` with ``construction.json`` and the
 trajectory, and the scenario summary goes to lineage memory.
@@ -38,12 +47,14 @@ from physforge.sandbox.base import Sandbox
 from physforge.schemas.anchor import Anchor, ParsedPaper
 from physforge.schemas.base import utcnow
 from physforge.schemas.challenge import Challenge, Citation, ReferenceSolution, Rubric, TaskPrompt
-from physforge.schemas.construction import ConstructionRecord
+from physforge.schemas.construction import ConstructionRecord, ProbeRecord
 from physforge.schemas.discovery import SolvabilityClaim
 from physforge.schemas.labels import ProblemType
 from physforge.schemas.request import SynthesisRequest
 from physforge.schemas.run import Message, Trajectory, Usage
+from physforge.solvers.base import SolverBackend
 from physforge.solvers.native import CodeExecArgs, format_exec_result
+from physforge.stages.difficulty_probe import ProbeResult, hardening_feedback, probe_challenge
 from physforge.stages.paper_reader import contents_lines, read_paper
 
 SandboxFactory = Callable[[], Sandbox]
@@ -177,6 +188,7 @@ def build_messages(
     claim: SolvabilityClaim | None = None,
     description: str = "",
     lineage: LineageDB | None = None,
+    probe: bool = False,
 ) -> list[Message]:
     scenarios = (
         lineage.recent_scenarios(request.subfield, cfg.recent_scenarios_k) if lineage else []
@@ -205,7 +217,10 @@ def build_messages(
         max_checkpoints=max_checkpoints,
     )
     system = render(
-        "construct_system.md", min_checkpoints=min_checkpoints, max_checkpoints=max_checkpoints
+        "construct_system.md",
+        min_checkpoints=min_checkpoints,
+        max_checkpoints=max_checkpoints,
+        probe=cfg.probe if probe else None,
     )
     return [
         Message(role="system", content=system, cache=True),
@@ -260,8 +275,12 @@ async def construct_challenge(
     max_turns: int = 60,
     code_timeout_s: float = 120.0,
     write_lineage: bool = True,
+    probe: SolverBackend | None = None,
 ) -> ConstructionResult:
     cfg = cfg or ConstructConfig()
+    pcfg = cfg.probe
+    if probe is not None:
+        max_turns += pcfg.max_hardening_rounds * pcfg.extra_turns_per_round
     anchor_id = f"{anchor.arxiv_id}v{anchor.version}" if anchor.version else anchor.arxiv_id
     messages = build_messages(
         request,
@@ -274,12 +293,64 @@ async def construct_challenge(
         claim=claim,
         description=description,
         lineage=lineage,
+        probe=probe is not None,
     )
     rejected: list[str] = []
     accepted: list[tuple[ConstructSubmission, ValidationResult]] = []
+    probes: list[ProbeRecord] = []
+    n_valid = 0
+    hardening = 0
     started = utcnow()
 
+    async def run_probe(ch: Challenge) -> ProbeResult:
+        """Probe once; a run with no submission is inconclusive and is retried."""
+        assert probe is not None
+        for _ in range(1 + pcfg.retries_without_submission):
+            res = await probe_challenge(
+                ch,
+                probe,
+                index=len(probes),
+                sandbox_factory=sandbox_factory,
+                timeout_s=code_timeout_s,
+            )
+            probes.append(res.record)
+            if run is not None:
+                save_trajectory(
+                    run.probe_trajectory(challenge_id, res.record.index), res.trajectory
+                )
+            if res.record.submitted:
+                break
+        return res
+
+    async def accept_or_harden(args: ConstructSubmission, v: ValidationResult) -> str:
+        nonlocal hardening
+        if probe is None:
+            accepted.append((args, v))
+            return "ok"
+        res = await run_probe(v.challenge)
+        if not res.solved:
+            accepted.append((args, v))
+            return "ok"
+        if hardening >= pcfg.max_hardening_rounds:
+            if pcfg.if_still_solved == "accept":
+                accepted.append((args, v))
+                return "ok"
+            raise ConstructionError(
+                f"{challenge_id}: still solved by the difficulty probe after "
+                f"{hardening} hardening round(s)"
+            )
+        hardening += 1
+        raise ToolError(
+            hardening_feedback(
+                res,
+                rounds_left=pcfg.max_hardening_rounds - hardening,
+                if_still_solved=pcfg.if_still_solved,
+                max_chars=pcfg.max_feedback_chars,
+            )
+        )
+
     async def submit(args: BaseModel) -> str:
+        nonlocal n_valid
         assert isinstance(args, ConstructSubmission)
         errors: list[str] = []
         try:
@@ -298,8 +369,8 @@ async def construct_challenge(
                 )
                 errors = v.errors
                 if not errors:
-                    accepted.append((args, v))
-                    return "ok"
+                    n_valid += 1
+                    return await accept_or_harden(args, v)
         msg = "submission refused:\n- " + "\n- ".join(errors)
         rejected.append(msg)
         if len(rejected) >= cfg.max_invalid_submissions:
@@ -314,8 +385,10 @@ async def construct_challenge(
             request_id=request.request_id,
             anchor_id=anchor_id,
             outcome=outcome,
-            attempts=len(rejected) + len(accepted),
+            attempts=len(rejected) + n_valid,
             rejected_attempts=rejected,
+            probes=probes,
+            hardening_rounds=hardening,
             model=client.model,
             started_at=started,
             finished_at=utcnow(),
@@ -400,6 +473,7 @@ async def construct_challenge(
         consistency_passed=v.consistency_passed,
         cross_checked=v.cross_checked,
         n_citations=n_citations(ch.reference),
+        probe_solved=probes[-1].solved if probes else None,
         turns=result.turns,
         usage=result.usage,
     )

@@ -316,6 +316,27 @@ Completion notes:
 
 ---
 
+## Phase 10b — Harder challenges: difficulty guidance + construction-time probe
+
+Pilot finding (Phase 10): 5/6 challenges were solved in Run A because fully specified models with numeric answers at fixed parameters let the solver compute instead of derive, so S5/S6 never ran.
+
+- [x] Constructor prompt: a "Difficulty" section — brute-force-resistant final answers (closed forms over parameters; asymptotic coefficients, subleading constants, exponents, thresholds; `function` test inputs in regimes where direct numerics fail), do not hand over the method, and hard must not mean ambiguous, obscure or huge
+- [x] Difficulty probe in S2 (`construction.probe`): after a submission passes static validation, the probe solver (`roles.solver` by default) runs Run A once on its `SolverView` in a fresh context; graded in a fresh sandbox. Solved → the constructor gets the solver's approach (its submitted code, turns, sandbox runs, last message) and must harden the challenge (same anchor, still checked against the paper), up to `max_hardening_rounds`; then `if_still_solved: accept | reject`
+- [x] Every probe recorded in `construction.json` (`probes`, `hardening_rounds`, `probe_solved`) with its trajectory in `challenge_<cid>/probe_<k>.trajectory.jsonl`; probe cost counts against the request budget; S3 still renders the accepted challenge independently
+- [x] Wired into the orchestrator and `physforge construct`; enabled in `default.yaml` / `dev.yaml`
+- [x] Re-run the pilot (3 + 3) and compare the share of `hard`/`unsolved` and the Rubric/Task defects per round with Phase 10
+
+**Acceptance**: unit tests cover probe failed → accepted, probe solved → hardening feedback → accepted, still solved after the last round → accepted (flagged) or rejected per config, probe disabled → unchanged behaviour, isolation (the probe solver gets only the `SolverView`); the re-run pilot has a clearly higher share of `hard`/`unsolved` than Phase 10's 1/6.
+
+Status: done — acceptance met (hard/unsolved 3/6 vs 1/6); details in `docs/pilot_report.md` (Phase 10b section) and `docs/pilot2_summary.md`.
+
+Completion notes:
+- 2026-12-03 (code done, re-run pending): `construct_system.md` gets a Difficulty section (brute-force-resistant answers, method not handed over, hard ≠ ambiguous/obscure/huge; mentions the probe when on). `stages/difficulty_probe.py`: `probe_challenge` runs the probe solver's Run A on `challenge.solver_view()` (fresh conversation and sandbox, the solver gets nothing else) and grades `final` with S4's `grade_item` in a fresh sandbox; `hardening_feedback` renders `construct_harden.md` (the solver's model, turns, sandbox runs, first/last prose, submitted code; capped by `max_feedback_chars`). In S2 a probe-solved submission comes back to the constructor as a tool error in the same conversation (paper context and prompt cache kept), not counted as a refusal; `max_turns` grows by `extra_turns_per_round` per allowed hardening round. Decisions: probe = `roles.solver` by default (what S3 measures; `strong_solver` possible), 2 hardening rounds, `if_still_solved: accept` (keeps yield; the label records it as `probe_solved`); S3 still renders the accepted challenge independently (no reuse of the probe run, so the difficulty label is not selected on the same sample). `ConstructionRecord` gains `probes`, `hardening_rounds`, `probe_solved`; `physforge summary` reports probed/hardened/still-solved and a per-request probe trail; `physforge construct --probe/--no-probe`. S4's `_grade_one` → public `grade_item`. Enabled in `default.yaml` and `dev.yaml`. Tests: `tests/stages/test_difficulty_probe.py` (8), an orchestrator wiring test, a summary test.
+- 2026-12-04 (pilot re-run, partial): the Anthropic credit ran out after 1 of 6 requests. The finished one (quant-ph, 2305.03436) shows the loop working — probe solved v1 (9 turns) and v2 (15 turns), the constructor hardened to the coefficient of the second fractional-power correction in a strong-coupling asymptotic expansion — but v3 "passed" only because the probe run was truncated (no submission), and S3's Run A then solved it: validated, solved, $4.07 (constructor $3.50). Fix (tests first): a probe without a submission is inconclusive and retried (`retries_without_submission: 1`); `ProbeRecord.submitted`; summary/CLI show "no submission". Two requests (`quant-ph-20261204T031823-dd9f` at S2, `stat-mech-20261204T032512-3b37` at S1) are resumable; 1 quant-ph + 2 stat-mech still to start.
+- 2026-12-04 (done): pilot re-run finished (5 requests resumed/started after the credit top-up, `physforge resume` for the two stopped ones). Run A solved 3/6 (Phase 10: 5/6); difficulty solved 3, hard 2, unsolved 1; quality 5 validated (1 rescued) + 1 unverified; S5 ran for the first time (2 challenges, all Agent labels, 0 Rubric/Task defects, so S6 still untested on natural defects); 4/6 challenges hardened (7 rounds); probe agreed with S3 Run A on 4/6 (2 false negatives, one pre-fix). Cost $4.63 per validated challenge (was $1.53), median 147 min per request (was 26). Follow-ups: majority-of-two probe, spot-check the unverified f21f (strong solver also missed cp2/cp3 with different values: possible Task ambiguity), frontier probe/solver now that OpenAI/Gemini keys exist.
+
+---
+
 ## Phase 11 — Later (schedule after the pilot)
 
 - [ ] `StirrupSolverBackend`: first read the Stirrup source to confirm how multi-turn message injection and history export work, implement `SolverBackend`, and compare with the native backend on the golden challenges

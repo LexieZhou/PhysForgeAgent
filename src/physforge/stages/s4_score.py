@@ -20,7 +20,7 @@ from physforge.schemas.run import ItemScore, ScoreReport, Trajectory
 NO_SUBMISSION = "no submission"
 
 
-async def _grade_one(
+async def grade_item(
     challenge: Challenge,
     trajectory: Trajectory,
     item_id: str,
@@ -50,11 +50,11 @@ async def score_runs(
     timeout_s: float | None = None,
 ) -> ScoreReport:
     scores = [
-        await _grade_one(challenge, run_a, FINAL_ITEM_ID, RunId.A, sandbox_factory, timeout_s)
+        await grade_item(challenge, run_a, FINAL_ITEM_ID, RunId.A, sandbox_factory, timeout_s)
     ]
     for item_id in challenge.task.item_ids:
         scores.append(
-            await _grade_one(challenge, run_b, item_id, RunId.B, sandbox_factory, timeout_s)
+            await grade_item(challenge, run_b, item_id, RunId.B, sandbox_factory, timeout_s)
         )
     report = ScoreReport(
         challenge_id=challenge.challenge_id,

@@ -14,6 +14,22 @@ from physforge.schemas.run import Usage
 ConstructionOutcome = Literal["constructed", "failed", "error"]
 
 
+class ProbeRecord(Schema):
+    """One difficulty-probe attempt (Run A by the probe solver) on a validated submission."""
+
+    index: int = Field(ge=0, description="probe number; trajectory probe_<index>.trajectory.jsonl")
+    solved: bool
+    submitted: bool = Field(
+        default=True, description="False: the solver submitted nothing (inconclusive)"
+    )
+    detail: str = ""
+    model: str
+    turns: int = Field(default=0, ge=0, description="solver model turns")
+    code_runs: int = Field(default=0, ge=0, description="sandbox runs by the solver")
+    stop_reason: str | None = None
+    usage: Usage = Field(default_factory=Usage)
+
+
 class ConstructionRecord(Schema):
     challenge_id: str
     request_id: str
@@ -33,6 +49,13 @@ class ConstructionRecord(Schema):
     attempts: int = Field(default=0, ge=0, description="submissions made (valid or not)")
     rejected_attempts: list[str] = Field(default_factory=list, description="validation errors")
     failure_reason: str | None = None
+    probes: list[ProbeRecord] = Field(default_factory=list)
+    hardening_rounds: int = Field(
+        default=0, ge=0, description="times a probe-solved submission was sent back"
+    )
+    probe_solved: bool | None = Field(
+        default=None, description="the accepted challenge's probe result; None = not probed"
+    )
     turns: int = Field(default=0, ge=0)
     model: str
     usage: Usage = Field(default_factory=Usage)

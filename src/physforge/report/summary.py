@@ -4,7 +4,8 @@ Reads ``runs/<request_id>/`` directories that have a ``state.json`` (orchestrate
 reports: requests by status and reissue chains; challenge quality / difficulty / rescue counts
 per subfield; Rubric and Task defects per challenge for each round (comparable to WorkGenesis's
 1.66 / 0.92 in the initial version -> 0 after three rounds); cost per request, per validated
-challenge and per role; wall-clock time per request.
+challenge and per role; wall-clock time per request; S2's difficulty probe (challenges probed,
+hardened, accepted while still probe-solved).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from pathlib import Path
 from physforge.pipeline.artifacts import RunPaths, read_model
 from physforge.pipeline.state import RequestState, load_state
 from physforge.schemas.attribution import AttributionReport
+from physforge.schemas.construction import ConstructionRecord
 from physforge.schemas.final import FinalRecord
 from physforge.schemas.labels import AttributionLabel, Quality
 from physforge.schemas.run import ScoreReport
@@ -40,6 +42,17 @@ class RequestRow:
     minutes: float | None
     # round -> defects attributed in that round (0/0 when every item was satisfied)
     defects: dict[int, RoundDefects] = field(default_factory=dict)
+    construction: ConstructionRecord | None = None
+
+    @property
+    def probe_trail(self) -> str:
+        """e.g. "solved → not solved"; "-" when S2 ran no probe."""
+        probes = self.construction.probes if self.construction else []
+        words = [
+            "solved" if p.solved else "not solved" if p.submitted else "no submission"
+            for p in probes
+        ]
+        return " → ".join(words) or "-"
 
 
 def _defects(run: RunPaths, cid: str) -> dict[int, RoundDefects]:
@@ -62,6 +75,16 @@ def _defects(run: RunPaths, cid: str) -> dict[int, RoundDefects]:
         out[k] = d
         k += 1
     return out
+
+
+def _construction(run: RunPaths, cid: str | None) -> ConstructionRecord | None:
+    if cid is None or not run.construction(cid).is_file():
+        return None
+    return read_model(run.construction(cid), ConstructionRecord)
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 def load_rows(runs_dir: Path) -> list[RequestRow]:
@@ -98,6 +121,7 @@ def load_rows(runs_dir: Path) -> list[RequestRow]:
                 by_role,
                 minutes,
                 _defects(run, st.challenge_id) if st.challenge_id else {},
+                _construction(run, st.challenge_id),
             )
         )
     return rows
@@ -147,6 +171,15 @@ def summary_markdown(rows: list[RequestRow]) -> str:
     if mins:
         median = sorted(mins)[len(mins) // 2]
         lines.append(f"- wall-clock per request: median {median:.0f} min, max {max(mins):.0f} min")
+
+    probed = [r.construction for r in rows if r.construction and r.construction.probes]
+    if probed:
+        hardened = sum(1 for c in probed if c.hardening_rounds)
+        lines.append(
+            f"- difficulty probe: {_plural(len(probed), 'challenge')} probed, {hardened} hardened "
+            f"({_plural(sum(c.hardening_rounds for c in probed), 'hardening round')} in all), "
+            f"{sum(1 for c in probed if c.probe_solved)} accepted while still probe-solved"
+        )
 
     lines += ["", "## By subfield", ""]
     by_sub: dict[str, list[RequestRow]] = defaultdict(list)
@@ -219,6 +252,7 @@ def summary_markdown(rows: list[RequestRow]) -> str:
                 str(f.quality) if f else r.state.status,
                 str(f.difficulty) if f else "-",
                 str(f.rounds_used) if f else "-",
+                r.probe_trail,
                 f"${r.cost:.2f}",
                 ((f.rejection_reason if f else r.state.rejection_reason) or "")[:90].replace(
                     "|", "/"
@@ -226,7 +260,17 @@ def summary_markdown(rows: list[RequestRow]) -> str:
             ]
         )
     lines += _table(
-        ["request", "anchor", "challenge", "quality", "difficulty", "rounds", "cost", "note"],
+        [
+            "request",
+            "anchor",
+            "challenge",
+            "quality",
+            "difficulty",
+            "rounds",
+            "probe",
+            "cost",
+            "note",
+        ],
         req_rows,
     )
     return "\n".join(lines) + "\n"

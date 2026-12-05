@@ -124,6 +124,10 @@ class RunPaths:
     def construction_trajectory(self, challenge_id: str) -> Path:
         return self.challenge_dir(challenge_id) / "construct.trajectory.jsonl"
 
+    def probe_trajectory(self, challenge_id: str, k: int) -> Path:
+        """S2 difficulty probe ``k``: the probe solver's Run A on a validated submission."""
+        return self.challenge_dir(challenge_id) / f"probe_{k}.trajectory.jsonl"
+
     def final(self, challenge_id: str) -> Path:
         return self.challenge_dir(challenge_id) / "final.json"
 

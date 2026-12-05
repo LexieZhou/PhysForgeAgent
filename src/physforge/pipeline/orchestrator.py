@@ -519,8 +519,16 @@ class Orchestrator:
             run=ctx.run,
             max_turns=cfg.pipeline.agent_max_turns,
             code_timeout_s=cfg.sandbox.timeout_s,
+            probe=self.probe_solver(ctx),
         )
         return result.challenge
+
+    def probe_solver(self, ctx: Ctx) -> SolverBackend | None:
+        """S2's difficulty-probe solver (``construction.probe``), or None when disabled."""
+        pcfg = self.cfg.construction.probe
+        if not pcfg.enabled:
+            return None
+        return self.solver_factory(self.client(ctx, pcfg.role), self.sandbox_factory)
 
     async def render(
         self, ctx: Ctx, challenge: Challenge, paths: RoundPaths, *, strong: bool
